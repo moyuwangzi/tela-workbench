@@ -1,0 +1,6 @@
+# Optional: the AnimeSharp / spandrel upscalers under "Improve" (tela's own SeedVR2 / RelayVSR need none of this).
+# Install PyTorch for your CUDA first (https://pytorch.org), then: python3 -m pip install -r requirements-upscale.txt
+torch>=2.1
+spandrel>=0.3
+av>=12.0
+numpy>=1.24
