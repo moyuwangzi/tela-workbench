@@ -47,12 +47,28 @@ df -h <模型目录所在磁盘>
 which apptainer singularity 2>/dev/null
 ```
 
-- **系统**：只支持 Linux。用户用的是 Windows 或 macOS 时，如实告诉用户不支持，不要尝试移植。
+- **系统**：本项目只适配 Linux。是 Windows 时按下面「用户是 Windows 时」处理；macOS 没有 NVIDIA 显卡，跑不了 tela，如实告诉用户不支持。
 - **显卡**：Ampere（sm_86）、Ada（sm_89）、Blackwell（sm_120）有预编译版。显存 24 GB 起，48 GB 比较从容。
 - **glibc 太旧**（tela 报 `GLIBC_2.xx not found`）：用 Apptainer 镜像跑 tela，见第 3 节。
 - **ffmpeg**：没有的话可以用 conda 或静态版装到用户目录，再用 `TELA_FFMPEG_DIR` 指过去。也可以用 Apptainer 镜像里的那份。
 
 把发现的问题告诉用户，再继续。
+
+### 用户是 Windows 时
+
+判断方法：命令行是 PowerShell 或 cmd，`$env:OS` 是 `Windows_NT`，或者没有 `uname`。在 WSL 里运行的不算 Windows，`uname` 会返回 Linux，按 Linux 的步骤做。
+
+先停下来，告诉用户三件事：
+
+1. 本项目只适配 Linux，作者不维护 Windows 版本，也没有在 Windows 上测试过。
+2. 如果还想用，可以让用户自己电脑上的 agent 来适配。要改的主要是两个 bash 脚本：
+   - `scripts/run_ui.sh`：启动和停止网页；
+   - `scripts/tela_serve.sh`：启动、停止、重启 tela serve，换模型时后端会调用它。
+
+   它们都会先读 `scripts/env.sh`（加载 `local.env` 和默认值）。后端还会在两个地方调用脚本：`backend/engine.py` 的 `_script()` 调用 `tela_serve.sh`；`backend/config.py` 的 `TELA_WRAPPER`（默认 `scripts/tela.sh`）用来跑模型放大。网页本身是 Python，基本可以跨平台；tela 有原生的 Windows 版（`irm https://raw.githubusercontent.com/sfumato-ai/tela/main/install.ps1 | iex`）。
+3. 要不要适配，由用户决定。
+
+用户明确说「要适配」之后才动手；说不要，就到此结束，不要继续安装。适配完照样按第 7 节逐项测试，并在报告里写明这是自行适配的 Windows 版本。
 
 ---
 
