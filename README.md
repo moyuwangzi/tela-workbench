@@ -36,7 +36,7 @@ agent 会照 [guide.md](guide.md) 来做：
 
 ## 手动安装
 
-需要 Linux x86-64、NVIDIA 显卡（24 GB 显存起，48 GB 比较从容）、Python 3.10+、ffmpeg、[tela](https://github.com/sfumato-ai/tela)，以及至少一套 MiniMax-H3 模型（见下文）。
+需要 Linux x86-64（Windows 请用 WSL2，见下文）、NVIDIA 显卡（24 GB 显存起，48 GB 比较从容）、Python 3.10+、ffmpeg、[tela](https://github.com/sfumato-ai/tela)，以及至少一套 MiniMax-H3 模型（见下文）。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sfumato-ai/tela/main/install.sh | sh   # 安装 tela
@@ -49,7 +49,27 @@ scripts/run_ui.sh start                        # 打开 http://127.0.0.1:7860/
 
 第一次打开后：「设置 › 渲染引擎」给每一栏选你有的基模和 LoRA；「设置 › 写提示词的 AI」填一个能看图的模型（本地 llama-server / Ollama，或任意 OpenAI 兼容接口）。没有 LLM 也能用，只是提示词要自己写。引擎不用手动启动，提交任务时会自动起来。
 
-停止和日志：`scripts/run_ui.sh stop|log`、`scripts/tela_serve.sh stop|log|status`。`scripts/open.sh` 会在需要时先启动网页，再用默认浏览器打开；个人电脑上可以用 `scripts/shortcut.sh install [--desktop]` 在 Linux 应用菜单或桌面加一个快捷方式（右键可「停止」）。经代理访问（比如 JupyterHub 的 `…/proxy/7860/`）时在 `local.env` 设 `WORKBENCH_PUBLIC_URL`。
+停止和日志：`scripts/run_ui.sh stop|log`、`scripts/tela_serve.sh stop|log|status`。经代理访问（比如 JupyterHub 的 `…/proxy/7860/`）时在 `local.env` 设 `WORKBENCH_PUBLIC_URL`。
+
+### 桌面快捷方式（个人电脑）
+
+在自己的电脑上用，可以加一个快捷方式，点一下就能打开。服务器上用不到。
+
+```bash
+scripts/open.sh                         # 网页没运行就先启动，然后用默认浏览器打开
+scripts/open.sh stop                    # 停止网页和引擎
+scripts/shortcut.sh install             # Linux 应用菜单里加「Tela 片场」
+scripts/shortcut.sh install --desktop   # 桌面上也放一个图标
+scripts/shortcut.sh remove              # 去掉快捷方式
+```
+
+快捷方式点开就是运行 `scripts/open.sh`，右键菜单里有「停止」。浏览器用的是系统默认的那个：Linux 桌面上是 `xdg-open`，WSL 里是 Windows 的默认浏览器。引擎不用管，第一个任务会自动启动它。GNOME 的桌面图标第一次可能要右键选「允许启动」。
+
+### Windows
+
+本项目的启动和引擎管理脚本都是 bash，不能直接在 Windows 上运行，要在 **WSL2** 里装：WSL2 里装 Ubuntu 和 Windows 版 NVIDIA 驱动后，按上面 Linux 的步骤做。在 Windows 桌面放快捷方式的方法见 [guide.md](guide.md) 的 7.5 节。这条路还没有实测过，遇到问题欢迎提 issue。
+
+### 旧系统
 
 系统 glibc 太旧、tela 跑不起来时，可以用 Apptainer：`apptainer build ~/.local/share/tela/tela-ffmpeg.sif scripts/tela.def`，`TELA_CONTAINER=auto` 会自动在容器里跑 tela（tela 本身仍从宿主机的 `TELA_BIN` 读）。
 

@@ -47,6 +47,7 @@ df -h <模型目录所在磁盘>
 which apptainer singularity 2>/dev/null
 ```
 
+- **Windows**：原生 Windows 跑不了本项目，因为启动和引擎管理的脚本都是 bash。请用户装好 WSL2（Ubuntu）和 Windows 版 NVIDIA 驱动，全部步骤都在 WSL2 里做；在 WSL 里运行 `nvidia-smi` 能看到显卡，才算准备好。这条路没有实测过，遇到问题如实告诉用户。
 - **显卡**：Ampere（sm_86）、Ada（sm_89）、Blackwell（sm_120）有预编译版。显存 24 GB 起，48 GB 比较从容。
 - **glibc 太旧**（tela 报 `GLIBC_2.xx not found`）：用 Apptainer 镜像跑 tela，见第 3 节。
 - **ffmpeg**：没有的话可以用 conda 或静态版装到用户目录，再用 `TELA_FFMPEG_DIR` 指过去。也可以用 Apptainer 镜像里的那份。
