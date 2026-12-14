@@ -47,7 +47,7 @@ df -h <模型目录所在磁盘>
 which apptainer singularity 2>/dev/null
 ```
 
-- **Windows**：原生 Windows 跑不了本项目，因为启动和引擎管理的脚本都是 bash。请用户装好 WSL2（Ubuntu）和 Windows 版 NVIDIA 驱动，全部步骤都在 WSL2 里做；在 WSL 里运行 `nvidia-smi` 能看到显卡，才算准备好。这条路没有实测过，遇到问题如实告诉用户。
+- **系统**：只支持 Linux。用户用的是 Windows 或 macOS 时，如实告诉用户不支持，不要尝试移植。
 - **显卡**：Ampere（sm_86）、Ada（sm_89）、Blackwell（sm_120）有预编译版。显存 24 GB 起，48 GB 比较从容。
 - **glibc 太旧**（tela 报 `GLIBC_2.xx not found`）：用 Apptainer 镜像跑 tela，见第 3 节。
 - **ffmpeg**：没有的话可以用 conda 或静态版装到用户目录，再用 `TELA_FFMPEG_DIR` 指过去。也可以用 Apptainer 镜像里的那份。
@@ -289,21 +289,6 @@ scripts/shortcut.sh remove              # 去掉
   - 请用户在应用菜单里点一次，看浏览器是否打开工作台。
   - 再右键选「停止」，然后点一次，看能不能从停止状态重新启动。
   - GNOME 的桌面图标第一次可能要右键选「允许启动」。
-
-**Windows + WSL2**：在 Windows 桌面建一个快捷方式，让它调用 WSL 里的 `scripts/open.sh`。`open.sh` 在 WSL 里会用 `wslview` 或 `cmd.exe /c start` 打开 Windows 的默认浏览器。在 WSL 里运行：
-
-```bash
-REPO="$(pwd)"; DISTRO="$WSL_DISTRO_NAME"
-powershell.exe -NoProfile -Command "\$d=[Environment]::GetFolderPath('Desktop'); \$s=(New-Object -ComObject WScript.Shell).CreateShortcut(\"\$d\\Tela Studio.lnk\"); \$s.TargetPath='wsl.exe'; \$s.Arguments='-d $DISTRO -- bash -lc \"$REPO/scripts/open.sh\"'; \$s.WindowStyle=7; \$s.Save()"
-```
-
-这一段没有在 Windows 上实测过，做完必须请用户点一下确认，重点看三件事：
-
-1. 能不能打开浏览器。
-2. Windows 的浏览器能不能连上 `127.0.0.1:7860`。连不上的话，多半是 WSL2 的网络模式问题：在 `%UserProfile%\.wslconfig` 的 `[wsl2]` 下写 `networkingMode=mirrored`，然后执行 `wsl --shutdown`。改之前先问用户。
-3. 快捷方式的窗口关掉后，网页是否还在运行。
-
-macOS 没有 NVIDIA 显卡，跑不了 tela，不用考虑。
 
 ---
 

@@ -15,10 +15,7 @@ notify() {   # a desktop notification when there is a desktop, otherwise just th
 }
 
 open_url() {
-  if grep -qi microsoft /proc/version 2>/dev/null; then          # WSL: the Windows default browser
-    if command -v wslview >/dev/null; then wslview "$1"; else cmd.exe /c start "" "$1" 2>/dev/null; fi
-  elif [[ "$(uname)" == Darwin ]]; then open "$1"
-  elif command -v xdg-open >/dev/null && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
+  if command -v xdg-open >/dev/null && [[ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]]; then
     setsid xdg-open "$1" >/dev/null 2>&1 < /dev/null &
   else
     echo "no desktop here: open $1 in a browser"; return 0

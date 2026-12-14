@@ -36,7 +36,7 @@ agent 会照 [guide.md](guide.md) 来做：
 
 ## 手动安装
 
-需要 Linux x86-64（Windows 请用 WSL2，见下文）、NVIDIA 显卡（24 GB 显存起，48 GB 比较从容）、Python 3.10+、ffmpeg、[tela](https://github.com/sfumato-ai/tela)，以及至少一套 MiniMax-H3 模型（见下文）。
+需要 Linux x86-64（只支持 Linux）、NVIDIA 显卡（24 GB 显存起，48 GB 比较从容）、Python 3.10+、ffmpeg、[tela](https://github.com/sfumato-ai/tela)，以及至少一套 MiniMax-H3 模型（见下文）。
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sfumato-ai/tela/main/install.sh | sh   # 安装 tela
@@ -63,11 +63,7 @@ scripts/shortcut.sh install --desktop   # 桌面上也放一个图标
 scripts/shortcut.sh remove              # 去掉快捷方式
 ```
 
-快捷方式点开就是运行 `scripts/open.sh`，右键菜单里有「停止」。浏览器用的是系统默认的那个：Linux 桌面上是 `xdg-open`，WSL 里是 Windows 的默认浏览器。引擎不用管，第一个任务会自动启动它。GNOME 的桌面图标第一次可能要右键选「允许启动」。
-
-### Windows
-
-本项目的启动和引擎管理脚本都是 bash，不能直接在 Windows 上运行，要在 **WSL2** 里装：WSL2 里装 Ubuntu 和 Windows 版 NVIDIA 驱动后，按上面 Linux 的步骤做。在 Windows 桌面放快捷方式的方法见 [guide.md](guide.md) 的 7.5 节。这条路还没有实测过，遇到问题欢迎提 issue。
+快捷方式点开就是运行 `scripts/open.sh`，右键菜单里有「停止」。浏览器用的是系统默认的那个（`xdg-open`）。引擎不用管，第一个任务会自动启动它。GNOME 的桌面图标第一次可能要右键选「允许启动」。
 
 ### 旧系统
 
