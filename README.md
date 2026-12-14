@@ -49,7 +49,7 @@ scripts/run_ui.sh start                        # 打开 http://127.0.0.1:7860/
 
 第一次打开后：「设置 › 渲染引擎」给每一栏选你有的基模和 LoRA；「设置 › 写提示词的 AI」填一个能看图的模型（本地 llama-server / Ollama，或任意 OpenAI 兼容接口）。没有 LLM 也能用，只是提示词要自己写。引擎不用手动启动，提交任务时会自动起来。
 
-停止和日志：`scripts/run_ui.sh stop|log`、`scripts/tela_serve.sh stop|log|status`。经代理访问（比如 JupyterHub 的 `…/proxy/7860/`）时在 `local.env` 设 `WORKBENCH_PUBLIC_URL`。
+停止和日志：`scripts/run_ui.sh stop|log`、`scripts/tela_serve.sh stop|log|status`。`scripts/open.sh` 会在需要时先启动网页，再用默认浏览器打开；个人电脑上可以用 `scripts/shortcut.sh install [--desktop]` 在 Linux 应用菜单或桌面加一个快捷方式（右键可「停止」）。经代理访问（比如 JupyterHub 的 `…/proxy/7860/`）时在 `local.env` 设 `WORKBENCH_PUBLIC_URL`。
 
 系统 glibc 太旧、tela 跑不起来时，可以用 Apptainer：`apptainer build ~/.local/share/tela/tela-ffmpeg.sif scripts/tela.def`，`TELA_CONTAINER=auto` 会自动在容器里跑 tela（tela 本身仍从宿主机的 `TELA_BIN` 读）。
 
@@ -160,7 +160,7 @@ scripts/run_ui.sh start                        # 打开 http://127.0.0.1:7860/
 backend/    main.py（HTTP 接口）recipes.py（玩法与 tela 请求）prompts.py（AI 写提示词）director.py（导演台）
             jobs.py（队列）engine.py（引擎）media.py（ffmpeg）uploads.py downloads.py library.py llm.py config.py
 frontend/   纯静态 ES module，全部相对路径（兼容代理）
-scripts/    run_ui.sh  tela_serve.sh  tela.sh  fetch_prompt_guides.sh  upscale.py  i18n/
+scripts/    run_ui.sh  tela_serve.sh  tela.sh  open.sh  shortcut.sh  fetch_prompt_guides.sh  upscale.py  i18n/
 outputs/    作品，旁边的 .json 是完整记录（参数、提示词、发给 tela 的请求）
 var/        运行时数据（不进 git）：上传、项目、任务、设置、API key、日志
 ```

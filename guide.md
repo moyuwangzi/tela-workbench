@@ -267,11 +267,49 @@ def run(recipe, prompt, **params):
   - 还缺哪些模型，对应少了哪些功能。
   - 启动和停止的命令。
 
+### 7.5 最后问一句：要不要快捷方式
+
+报告交给用户之后，再问一句：「要不要在桌面或应用菜单里加一个快捷方式？」由用户决定，不要自己加。
+
+- **服务器、远程机器、经代理访问的**：不需要，跳过。
+- **个人电脑**：有了快捷方式，点一下就会在网页没运行时先启动它，然后用**默认浏览器**打开 `http://127.0.0.1:7860/`。引擎不用管，第一个任务会自动起来。
+
+**Linux 桌面**（GNOME、KDE、XFCE 等）：
+
+```bash
+scripts/shortcut.sh install             # 应用菜单里加「Tela 片场」
+scripts/shortcut.sh install --desktop   # 桌面上也放一个图标
+scripts/shortcut.sh remove              # 去掉
+```
+
+- 右键图标有「停止」，会关掉网页和引擎。快捷方式调用的是 `scripts/open.sh`，在终端里运行效果一样。
+- 打开浏览器用的是 `xdg-open`，也就是系统设置里的默认浏览器。
+- 验证：
+  - 请用户在应用菜单里点一次，看浏览器是否打开工作台。
+  - 再右键选「停止」，然后点一次，看能不能从停止状态重新启动。
+  - GNOME 的桌面图标第一次可能要右键选「允许启动」。
+
+**Windows + WSL2**：在 Windows 桌面建一个快捷方式，让它调用 WSL 里的 `scripts/open.sh`。`open.sh` 在 WSL 里会用 `wslview` 或 `cmd.exe /c start` 打开 Windows 的默认浏览器。在 WSL 里运行：
+
+```bash
+REPO="$(pwd)"; DISTRO="$WSL_DISTRO_NAME"
+powershell.exe -NoProfile -Command "\$d=[Environment]::GetFolderPath('Desktop'); \$s=(New-Object -ComObject WScript.Shell).CreateShortcut(\"\$d\\Tela Studio.lnk\"); \$s.TargetPath='wsl.exe'; \$s.Arguments='-d $DISTRO -- bash -lc \"$REPO/scripts/open.sh\"'; \$s.WindowStyle=7; \$s.Save()"
+```
+
+这一段没有在 Windows 上实测过，做完必须请用户点一下确认，重点看三件事：
+
+1. 能不能打开浏览器。
+2. Windows 的浏览器能不能连上 `127.0.0.1:7860`。连不上的话，多半是 WSL2 的网络模式问题：在 `%UserProfile%\.wslconfig` 的 `[wsl2]` 下写 `networkingMode=mirrored`，然后执行 `wsl --shutdown`。改之前先问用户。
+3. 快捷方式的窗口关掉后，网页是否还在运行。
+
+macOS 没有 NVIDIA 显卡，跑不了 tela，不用考虑。
+
 ---
 
 ## 8. 日常使用
 
 ```bash
+scripts/open.sh                                          # 需要时先启动网页，再用默认浏览器打开
 scripts/run_ui.sh start | stop | restart | status | log 100
 scripts/tela_serve.sh start | stop | status | log 100     # 引擎，平时不用管
 ```
