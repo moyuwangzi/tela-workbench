@@ -405,4 +405,12 @@ T = {
 '压缩包内容不完整：{0}': ('The zip is incomplete: {0}', 'El zip está incompleto: {0}'),
 '{0} 太大，不像是导出的短片': ('{0} is too large for an exported film', '{0} es demasiado grande para una película exportada'),
 '文件太大': ('The file is too large', 'El archivo es demasiado grande'),
+'删除这个短片': ('Delete this film', 'Eliminar esta película'),
+'「{title}」还有 {n} 个任务在排队或渲染，等它们完成或取消后再删除': ('“{title}” still has {n} jobs queued or rendering; delete it once they finish or are cancelled', '«{title}» aún tiene {n} tareas en cola o renderizando; elimínala cuando terminen o se cancelen'),
+'删除短片「{title}」？': ('Delete the film “{title}”?', '¿Eliminar la película «{title}»?'),
+'故事、分镜和本片的卡片会删除，不能恢复。演员、场景、道具在资料库里，不受影响。': ("The story, storyboard and this film's cards will be deleted and can't be recovered. Actors, scenes and props stay in the library.", 'Se eliminarán la historia, el guion gráfico y las tarjetas de esta película, sin posibilidad de recuperarlos. Los actores, escenarios y objetos siguen en la biblioteca.'),
+'同时删除它的 {n} 条候选和成片（文件一起删掉）': ('Also delete its {n} takes and finished films (their files too)', 'Eliminar también sus {n} tomas y películas terminadas (con sus archivos)'),
+'不勾的话，候选和成片留在「作品」页里。': ('Unticked, the takes and finished films stay on the Works page.', 'Si no lo marcas, las tomas y películas terminadas se quedan en la página Obras.'),
+'删除中…': ('Deleting…', 'Eliminando…'),
+'已删除「{title}」': ('Deleted “{title}”', 'Eliminada «{title}»'),
 }

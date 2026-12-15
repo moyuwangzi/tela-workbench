@@ -68,12 +68,48 @@ async function projectList(root) {
     const exportBtn = h("a.btn.small.ghost", { href: `api/projects/${p.id}/export`, download: "",
       title: t("导出成一个 zip：短片、用到的演员 / 场景 / 道具、所有素材和候选，换电脑或分享给别人"),
       onclick: () => toast(t("开始下载，视频多的话会比较大")) }, t("导出"));
-    grid.append(h("div.project",
+    const card = h("div.project");
+    const delBtn = h("button.btn.small.ghost.danger", { type: "button", title: t("删除这个短片"),
+      onclick: () => deleteFilm(p, card, grid) }, t("删除"));
+    grid.append(card);
+    card.append(
       h("button.project-open", { type: "button", onclick: () => { location.hash = `#/director/${p.id}`; } },
         h("div.frame" + (p.cover ? "" : ".empty"), p.cover ? h("img", { src: p.cover, alt: "" }) : null),
         h("div.cap", h("b", p.title), h("span.tc", timecode(p.seconds)))),
-      h("div.project-foot", h("span.hint", t("{shots} 个镜头 · {v}", { shots: p.shots, v: ago(p.updated) })), exportBtn)));
+      h("div.project-foot", h("span.hint", t("{shots} 个镜头 · {v}", { shots: p.shots, v: ago(p.updated) })), exportBtn, delBtn));
   }
+}
+
+// 删除短片: the film goes; its takes stay in 作品 unless ticked; never while any of its jobs is queued or rendering
+async function deleteFilm(p, card, grid) {
+  let takes;
+  try { takes = await api(`api/jobs?project=${p.id}&limit=100000`); } catch (e) { toast(e.message, true); return; }
+  const active = takes.filter((j) => j.status === "queued" || j.status === "running");
+  if (active.length) {
+    toast(t("「{title}」还有 {n} 个任务在排队或渲染，等它们完成或取消后再删除", { title: p.title, n: active.length }), true);
+    return;
+  }
+  const withTakes = h("input", { type: "checkbox" });
+  const go = h("button.btn.go", { type: "button" }, t("删除"));
+  const dlg = dialog(t("删除短片「{title}」？", { title: p.title }), [
+    h("p", { style: { margin: 0 } }, t("故事、分镜和本片的卡片会删除，不能恢复。演员、场景、道具在资料库里，不受影响。")),
+    takes.length ? h("label.check", withTakes, t("同时删除它的 {n} 条候选和成片（文件一起删掉）", { n: takes.length })) : null,
+    takes.length ? h("p.hint", { style: { margin: 0 } }, t("不勾的话，候选和成片留在「作品」页里。")) : null,
+    h("div.btn-row", go)]);
+  dlg.style.maxWidth = "520px";
+  go.onclick = async () => {
+    try {
+      await busy(go, t("删除中…"), async () => {
+        if (withTakes.checked) for (const j of takes) await api(`api/jobs/${j.id}`, { method: "DELETE" });
+        await api(`api/projects/${p.id}`, { method: "DELETE" });
+      });
+      dlg.close();
+      card.remove();
+      if (!grid.querySelector(".project")) grid.append(h("p.empty-note", { style: { gridColumn: "1/-1" } }, t("还没有短片。点「新建短片」开始，或者「导入短片」。")));
+      toast(t("已删除「{title}」", { title: p.title }));
+      refreshJobs();
+    } catch (e) { toast(e.message, true); }
+  };
 }
 
 // ================================================================= studio
