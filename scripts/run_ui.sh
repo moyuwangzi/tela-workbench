@@ -13,12 +13,16 @@ CMD=("${PIN[@]}" "$PY" -m uvicorn backend.main:app --host 127.0.0.1 --port "$POR
      --workers 1 --log-level info)
 
 running() { [[ -f "$PIDFILE" ]] && kill -0 "$(cat "$PIDFILE")" 2>/dev/null; }
+urls() {
+  echo "  local:   http://127.0.0.1:$PORT/"
+  if [[ -n "${WORKBENCH_PUBLIC_URL:-}" ]]; then echo "  remote:  $WORKBENCH_PUBLIC_URL"; fi
+}
 
 cd "$ROOT"
 case "${1:-status}" in
   fg) exec "${CMD[@]}" ;;
   start)
-    if running; then echo "already running (pid $(cat "$PIDFILE"))"; exit 0; fi
+    if running; then echo "already running (pid $(cat "$PIDFILE"))"; urls; exit 0; fi
     if ! "$PY" -c "import fastapi, uvicorn, httpx, multipart, PIL" 2>/dev/null; then
       echo "$PY is missing packages: $PY -m pip install -r requirements.txt (or set WORKBENCH_PYTHON in local.env)" >&2
       exit 1
@@ -26,8 +30,7 @@ case "${1:-status}" in
     OMP_NUM_THREADS=1 setsid nohup "${CMD[@]}" >"$LOG" 2>&1 < /dev/null &
     echo $! > "$PIDFILE"
     echo "started pid $(cat "$PIDFILE")"
-    echo "  local:   http://127.0.0.1:$PORT/"
-    if [[ -n "${WORKBENCH_PUBLIC_URL:-}" ]]; then echo "  remote:  $WORKBENCH_PUBLIC_URL"; fi
+    urls
     ;;
   stop)
     if running; then kill "$(cat "$PIDFILE")"; echo "stopped"; else echo "not running"; fi
