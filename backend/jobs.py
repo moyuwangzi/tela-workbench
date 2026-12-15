@@ -215,7 +215,7 @@ def forget(ids: list[str]) -> None:
 # A take's params["after"] lists the passes still to run; each one is queued when the previous finishes.
 REFINE_DENOISE = {"light": 0.3, "medium": 0.45, "strong": 0.6}
 FINISH_STEPS = ("refine", "upscale")
-_PASS_KEYS = ("canvas_ref", "denoise", "size_override", "chained_from", "prompt_auto",
+_PASS_KEYS = ("canvas_ref", "canvas_frames", "denoise", "size_override", "chained_from", "prompt_auto",
               "upscale_src", "upscale_model", "after", "title", "frame_src", "frame_at", "strength",
               "extend_ref", "extend_frames", "extend_keep", "dub_ref")
 
@@ -463,6 +463,12 @@ async def _render(job: dict[str, Any]) -> None:
             job["stage"] = "把新声音放回原视频"
             await _dub_finish(job, out)
         canvas = job["params"].get("canvas_ref")
+        keep = job["params"].get("canvas_frames")
+        if canvas and keep and job["kind"] == "video":   # the canvas was padded: back to the take's own length
+            tmp = out.with_name(out.stem + "_long.mp4")
+            out.rename(tmp)
+            await media.run(media.trim, tmp, 0.0, int(keep), out)
+            tmp.unlink(missing_ok=True)
         if canvas:  # refine pass renders silently: put the original sound back
             src = recipes.resolve(canvas)
             if (await media.run(media.probe, src)).get("has_audio"):

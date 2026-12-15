@@ -175,6 +175,18 @@ def tail_clip(video: Path, frames: int, out: Path) -> float:
     return start
 
 
+def frame_count(video: Path) -> int:
+    """How many video frames a file really has (the container's count, else counted by decoding)."""
+    def ask(*extra: str) -> str:
+        out = _run_tool("ffprobe", "-v", "error", "-select_streams", "v:0", *extra, "-of", "default=nw=1:nk=1",
+                        str(video)).strip()
+        return out.splitlines()[0] if out else ""
+    n = ask("-show_entries", "stream=nb_frames")
+    if not n.isdigit():
+        n = ask("-count_frames", "-show_entries", "stream=nb_read_frames")
+    return int(n) if n.isdigit() else 0
+
+
 def pad_clip(video: Path, start: float, seconds: float, frames: int, out: Path) -> Path:
     """`frames` frames at 24 fps from `start` (silent): past the end of the part the last frame is held.
     tela --dub writes sound for whole 17k+5 frame blocks, so the clip it reads is padded up to one."""

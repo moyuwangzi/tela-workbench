@@ -651,6 +651,17 @@ async def payload(job: dict[str, Any]) -> dict[str, Any]:
     # refine pass: re-render on top of an earlier result
     if p.get("canvas_ref"):
         canvas = resolve(p["canvas_ref"])
+        if recipe["kind"] == "video" and body.get("frames"):
+            # a take can come out a few frames short of its 17k+5 request (seen on takes rendered elsewhere:
+            # 359 of 362), and tela refuses a canvas shorter than the render. Hold its last frame up to the
+            # length; the extra frames are cut off again after the render (jobs: canvas_frames).
+            have = await media.run(media.frame_count, canvas)
+            if 0 < have < body["frames"]:
+                padded = config.DERIVED / f"{job['id']}_canvas.mp4"
+                info = await media.run(media.probe, canvas)
+                await media.run(media.pad_clip, canvas, 0.0, float(info.get("duration") or 0) + 1, body["frames"], padded)
+                p["canvas_frames"] = have
+                canvas = padded
         opts = body.setdefault("options", [])
         opts += [f"canvas={canvas}", f"denoise={float(p.get('denoise') or 0.45):.2f}"]
         if recipe["kind"] == "video":
