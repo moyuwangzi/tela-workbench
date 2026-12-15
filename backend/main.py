@@ -6,6 +6,7 @@ https://jupyter.example.org/user/<you>/proxy/<port>/ (set WORKBENCH_PUBLIC_URL).
 """
 from __future__ import annotations
 
+import asyncio
 import gzip
 import hashlib
 import json
@@ -20,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response, StreamingRes
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
-from . import config, director, downloads, engine, jobs, library, llm, media, prompts, recipes, uploads, zipstream
+from . import config, director, downloads, engine, jobs, library, llm, media, prompts, recipes, sharing, uploads, zipstream
 
 # Host header allow-list: blocks DNS-rebinding from random web pages. A proxy such as
 # jupyter-server-proxy forwards the browser's Host unchanged, so WORKBENCH_PUBLIC_URL's host is allowed too.
@@ -55,6 +56,7 @@ async def check_host(request: Request, call_next):
 @app.exception_handler(uploads.UploadError)
 @app.exception_handler(library.LibraryError)
 @app.exception_handler(downloads.DownloadError)
+@app.exception_handler(sharing.ShareError)
 async def user_error(_req: Request, exc: Exception) -> JSONResponse:
     return JSONResponse({"detail": str(exc)}, status_code=400)
 
@@ -522,6 +524,32 @@ async def project_split(pid: str, req: SplitReq) -> dict[str, str]:
 
 class ImportReq(BaseModel):
     ref: str = Field(..., min_length=3, max_length=200)
+
+
+@app.get("/api/projects/{pid}/export")
+def project_export(pid: str, all: int = 1) -> StreamingResponse:  # noqa: A002 - the query parameter's name
+    """导出短片: the film, its actors / scenes / props, their files and its takes as one zip, streamed."""
+    entries, filename = sharing.export(pid, everything=bool(all))
+    return StreamingResponse(zipstream.stream(entries), media_type="application/zip",
+                             headers={"Content-Disposition": zipstream.disposition(filename)})
+
+
+@app.post("/api/projects/import")
+async def project_import(file: UploadFile = File(...)) -> dict[str, Any]:
+    """导入短片: a zip made by 导出 becomes a new film (nothing here is overwritten)."""
+    tmp = config.VAR / "tmp" / f"film-{uuid.uuid4().hex[:8]}.zip"
+    tmp.parent.mkdir(parents=True, exist_ok=True)
+    size = 0
+    try:
+        with tmp.open("wb") as f:
+            while chunk := await file.read(1 << 20):
+                size += len(chunk)
+                if size > sharing.MAX_TOTAL:
+                    raise HTTPException(400, "文件太大")
+                f.write(chunk)
+        return await asyncio.to_thread(sharing.import_zip, tmp)
+    finally:
+        tmp.unlink(missing_ok=True)
 
 
 @app.post("/api/projects/{pid}/shots/{sid}/import")

@@ -38,21 +38,41 @@ async function projectList(root) {
       location.hash = `#/director/${d.id}`;
     } catch (e) { toast(e.message, true); }
   } }, t("新建短片"));
+  // 导入短片: a zip made by 导出 here or on another machine becomes a new film
+  const fileIn = h("input", { type: "file", hidden: true, accept: ".zip,application/zip" });
+  const importBtn = h("button.btn", { title: t("导入别人分享或从别的电脑导出的短片（.zip）"), onclick: () => fileIn.click() }, t("导入短片"));
+  fileIn.onchange = async () => {
+    const f = fileIn.files[0];
+    fileIn.value = "";
+    if (!f) return;
+    try {
+      const p = await busy(importBtn, t("上传中…"), (label) => upload(f, (x) => {
+        label(x < 1 ? t("上传中 {v}%", { v: Math.round(x * 100) }) : t("导入中…"));
+      }, "api/projects/import"));
+      toast(t("已导入「{title}」", { title: p.title }));
+      location.hash = `#/director/${p.id}`;
+    } catch (e) { toast(e.message, true); }
+  };
   root.append(h("div.page",
-    h("div.page-head", h("h1", t("导演")), newBtn),
+    h("div.page-head", h("h1", t("导演")), importBtn, newBtn, fileIn),
     h("p.hint", { style: { margin: 0, maxWidth: "70ch" } },
       t("把角色、场景、声音做成卡片，把故事拆成一个个镜头。每个镜头单独渲染、可以多抽几条挑最好的，最后一键合成成片。")),
     grid));
   const list = await api("api/projects");
   if (!list.length) {
-    grid.append(h("p.empty-note", { style: { gridColumn: "1/-1" } }, t("还没有短片。点「新建短片」开始。")));
+    grid.append(h("p.empty-note", { style: { gridColumn: "1/-1" } }, t("还没有短片。点「新建短片」开始，或者「导入短片」。")));
     return;
   }
   for (const p of list) {
-    grid.append(h("button.project", { onclick: () => { location.hash = `#/director/${p.id}`; } },
-      h("div.frame" + (p.cover ? "" : ".empty"), p.cover ? h("img", { src: p.cover, alt: "" }) : null),
-      h("div.cap", h("b", p.title), h("span.tc", timecode(p.seconds))),
-      h("div.hint", { style: { padding: "0 12px 12px" } }, t("{shots} 个镜头 · {v}", { shots: p.shots, v: ago(p.updated) }))));
+    // 导出: one zip with the film, its actors / scenes / props and every file and take it needs
+    const exportBtn = h("a.btn.small.ghost", { href: `api/projects/${p.id}/export`, download: "",
+      title: t("导出成一个 zip：短片、用到的演员 / 场景 / 道具、所有素材和候选，换电脑或分享给别人"),
+      onclick: () => toast(t("开始下载，视频多的话会比较大")) }, t("导出"));
+    grid.append(h("div.project",
+      h("button.project-open", { type: "button", onclick: () => { location.hash = `#/director/${p.id}`; } },
+        h("div.frame" + (p.cover ? "" : ".empty"), p.cover ? h("img", { src: p.cover, alt: "" }) : null),
+        h("div.cap", h("b", p.title), h("span.tc", timecode(p.seconds)))),
+      h("div.project-foot", h("span.hint", t("{shots} 个镜头 · {v}", { shots: p.shots, v: ago(p.updated) })), exportBtn)));
   }
 }
 

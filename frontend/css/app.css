@@ -408,8 +408,13 @@ details.adv[open] summary { margin-bottom: 12px; }
 /* ------------------------------------------------------------------ director */
 .projects { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 18px; }
 .project { background: var(--deck); border: 1px solid transparent; border-radius: var(--radius-m);
-  overflow: hidden; cursor: pointer; text-align: left; padding: 0; }
+  overflow: hidden; display: flex; flex-direction: column; }
 .project:hover { border-color: var(--rule); }
+.project-open { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit;
+  text-align: left; cursor: pointer; }
+.project-open:focus-visible { outline: 2px solid var(--marker); outline-offset: -2px; }
+.project-foot { display: flex; align-items: center; gap: 8px; padding: 0 8px 8px 12px; margin-top: auto; }
+.project-foot .hint { flex: 1; min-width: 0; }
 .project .frame { aspect-ratio: 16/10; border-radius: 0; }
 .project .frame img { object-fit: cover; }
 .project .cap { padding: 10px 12px 12px; display: flex; align-items: baseline; gap: 10px; }

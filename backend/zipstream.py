@@ -3,6 +3,7 @@ compressed (video and pictures are already compressed), and bytes go out as they
 from __future__ import annotations
 
 import re
+import time
 import zipfile
 from pathlib import Path
 from typing import Iterator
@@ -54,10 +55,17 @@ def unique(names: list[str]) -> list[str]:
     return out
 
 
-def stream(entries: list[tuple[Path, str]], chunk: int = 1 << 20) -> Iterator[bytes]:
+def stream(entries: list[tuple[Path | bytes, str]], chunk: int = 1 << 20) -> Iterator[bytes]:
+    """entries: (file on disk or bytes in memory, name inside the zip)."""
     sink = _Sink()
     with zipfile.ZipFile(sink, "w", compression=zipfile.ZIP_STORED, allowZip64=True) as zf:
         for path, arcname in entries:
+            if isinstance(path, bytes):
+                info = zipfile.ZipInfo(arcname, time.localtime()[:6])
+                with zf.open(info, "w", force_zip64=True) as dst:
+                    dst.write(path)
+                yield sink.take()
+                continue
             info = zipfile.ZipInfo.from_file(path, arcname)
             info.compress_type = zipfile.ZIP_STORED
             with path.open("rb") as src, zf.open(info, "w", force_zip64=True) as dst:

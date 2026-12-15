@@ -194,6 +194,21 @@ async def import_video(src: Path, title: str, **extra: Any) -> dict[str, Any]:
     return job
 
 
+def adopt(records: list[dict[str, Any]]) -> None:
+    """Add finished takes brought in by 导入短片 (their files are already in outputs/)."""
+    for job in records:
+        JOBS[job["id"]] = {"parent": None, "project": None, "shot": None, "starred": False, "started": None,
+                           "finished": None, "progress": 100.0, "stage": "", "error": "", **job}
+    _save()
+
+
+def forget(ids: list[str]) -> None:
+    """Undo adopt(): drop the records and their files (an import that failed halfway)."""
+    for jid in ids:
+        if jid in JOBS:
+            delete(jid)
+
+
 # ------------------------------------------------------------------ finishing passes
 # "二采": re-render the take at a higher resolution with a light denoise (tela canvas pass).
 # "模型放大": run an upscale model (ESRGAN / RCAN … from models/upscale_models) over every frame.

@@ -33,10 +33,10 @@ export async function runTask(start, onTick) {
   }
 }
 
-export function upload(file, onProgress) {
+export function upload(file, onProgress, url = "api/upload") {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", "api/upload");
+    xhr.open("POST", url);
     xhr.upload.onprogress = (e) => e.lengthComputable && onProgress && onProgress(e.loaded / e.total);
     xhr.onload = () => {
       let data = {};
