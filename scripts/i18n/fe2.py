@@ -371,4 +371,9 @@ T = {
 '这是 Ideogram 4.6 的 LoRA，MiniMax-H3 用不了': ("This is an Ideogram 4.6 LoRA; MiniMax-H3 can't use it", 'Este es un LoRA de Ideogram 4.6; MiniMax-H3 no puede usarlo'),
 'Ideogram 12 步 Euler（不用 CFG）': ('Ideogram 12-step Euler (no CFG)', 'Ideogram Euler de 12 pasos (sin CFG)'),
 'Ideogram 4.6 不支持二采，可以用模型放大': ("Ideogram 4.6 can't be refined; use model upscaling instead", 'Ideogram 4.6 no admite refinado; usa el escalado con modelo'),
+'对比原图': ('Compare with original', 'Comparar con el original'),
+'拖动分割线对比改图前后': ('Drag the divider to compare before and after the edit', 'Arrastra la línea para comparar antes y después de la edición'),
+'原图 {width}×{height}': ('Original {width}×{height}', 'Original {width}×{height}'),
+'改后 {width}×{height}': ('Edited {width}×{height}', 'Editada {width}×{height}'),
+'鼠标在画面上移动就能挪分割线。左边是原图，右边是改后。': ('Move the mouse over the picture to move the divider. The original is on the left, the edit on the right.', 'Mueve el ratón sobre la imagen para desplazar la línea. A la izquierda el original, a la derecha la edición.'),
 }

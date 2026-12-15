@@ -92,7 +92,42 @@ def public(job: dict[str, Any]) -> dict[str, Any]:
     if job["status"] == "done" and job["kind"] in ("image", "video"):
         out["can_refine"] = can_refine(job) is None
         out["can_upscale"] = max_scale(job) >= media.SCALES[0]
+    src = edit_source(job)
+    if src:
+        out["edit_source"] = src
     return out
+
+
+def edit_source(job: dict[str, Any]) -> dict[str, Any] | None:
+    """The picture an image edit started from, for 「对比原图」: 改图's original, or the frame 「AI 改首帧」
+    grabbed. Refine / upscale passes of an edit compare with their parent instead, so they get none.
+    The size is read once (header only) and kept on the job; a deleted original just drops the button."""
+    if job["kind"] != "image" or job["status"] != "done" or job.get("parent"):
+        return None
+    p = job.get("params") or {}
+    if p.get("frame_src"):
+        ref = f"d:{job['id']}_frame.png"
+    elif job["recipe"] == "imgedit":
+        ref = ((p.get("inputs") or {}).get("source") or [None])[0]
+    else:
+        return None
+    try:
+        path = recipes.resolve(ref) if ref else None
+    except recipes.RecipeError:
+        return None
+    if not path:
+        return None
+    cached = job.get("edit_src") or {}
+    if cached.get("ref") != ref:
+        try:
+            from PIL import Image
+            with Image.open(path) as im:
+                cached = {"ref": ref, "width": im.width, "height": im.height}
+        except OSError:
+            return None
+        job["edit_src"] = cached
+        mark_dirty()
+    return {"url": recipes.url_of(ref), "width": cached["width"], "height": cached["height"], "kind": "image"}
 
 
 def _prompt_title(prompt: str) -> str:

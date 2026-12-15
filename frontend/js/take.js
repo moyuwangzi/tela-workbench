@@ -112,6 +112,10 @@ function actions(job, ctx) {
   const parent = job.parent && store.byId.get(job.parent);
   if (job.status === "done" && parent && parent.status === "done") {
     acts.append(h("button.btn.small", { onclick: () => compare(parent, job), title: t("拖动分割线对比前后") }, t("对比原版")));
+  } else if (job.status === "done" && job.edit_source) {
+    // 改图 / AI 改首帧: the picture it started from on the left, the edit on the right
+    acts.append(h("button.btn.small", { onclick: () => compare(job.edit_source, job, "edit"),
+      title: t("拖动分割线对比改图前后") }, t("对比原图")));
   }
   // the rest sit behind ⋯ so a card shows one or two clear actions, not a row of small words
   const more = [];
@@ -211,8 +215,9 @@ function refineMenu(anchor, job) {
   dlg.style.maxWidth = "460px";
 }
 
-// wipe comparison: original on the left of the divider, refined on the right
-export function compare(before, after) {
+// wipe comparison: original on the left of the divider, refined (or, for mode "edit", the edited picture) on the right
+export function compare(before, after, mode = "refine") {
+  const edit = mode === "edit";
   const isVid = after.kind !== "image";
   const mk = (j) => isVid ? h("video", { src: j.url, muted: true, playsInline: true, loop: true, preload: "auto" })
     : h("img", { src: j.url, alt: "" });
@@ -220,8 +225,10 @@ export function compare(before, after) {
   const top = h("div.wipe-top", b);
   const line = h("div.wipe-line");
   const stage = h("div.wipe", { style: { aspectRatio: `${after.width}/${after.height}` } }, a, top, line,
-    h("span.wipe-tag", { style: { left: "10px" } }, t("原版 {width}×{height}", { width: before.width, height: before.height })),
-    h("span.wipe-tag", { style: { right: "10px" } }, t("新版 {width}×{height}", { width: after.width, height: after.height })));
+    h("span.wipe-tag", { style: { left: "10px" } }, edit ? t("原图 {width}×{height}", { width: before.width, height: before.height })
+      : t("原版 {width}×{height}", { width: before.width, height: before.height })),
+    h("span.wipe-tag", { style: { right: "10px" } }, edit ? t("改后 {width}×{height}", { width: after.width, height: after.height })
+      : t("新版 {width}×{height}", { width: after.width, height: after.height })));
   const set = (pct) => { top.style.clipPath = `inset(0 0 0 ${pct}%)`; line.style.left = `${pct}%`; };
   const range = h("input", { type: "range", min: 0, max: 100, value: 50, "aria-label": t("分割线位置"),
     oninput: () => set(+range.value), style: { width: "100%", accentColor: "var(--marker)" } });
@@ -242,7 +249,8 @@ export function compare(before, after) {
     controls.unshift(play);
   }
   const dlg = dialog(t("前后对比"), [stage, h("div", { style: { display: "flex", gap: "12px", alignItems: "center" } }, controls),
-    h("p.hint", { style: { margin: 0 } }, t("鼠标在画面上移动就能挪分割线。左边是原版，右边是新版。"))]);
+    h("p.hint", { style: { margin: 0 } }, edit ? t("鼠标在画面上移动就能挪分割线。左边是原图，右边是改后。")
+      : t("鼠标在画面上移动就能挪分割线。左边是原版，右边是新版。"))]);
   dlg.style.maxWidth = "min(1100px, 94vw)";
   dlg.addEventListener("close", () => { a.pause && a.pause(); b.pause && b.pause(); });
 }
