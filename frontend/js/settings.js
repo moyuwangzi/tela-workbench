@@ -132,7 +132,7 @@ export function mount(root) {
         const used = new Set([...usedElsewhere(), ...rows.map((r) => r.file.value)]);
         const next = fits.find((c) => !used.has(c));
         if (!next) { toast(t("模型目录里没有别的能用在这一栏的 LoRA 了"), true); return; }
-        addRow({ file: next, strength: 0.8 }); drawRows();
+        addRow({ file: next, strength: 1.0 }); drawRows();
       } }, t("+ 叠加 LoRA"));
       drawRows();
       return { list, add, read };

@@ -198,4 +198,4 @@ export async function recipes() {
 
 export const STATUS_TEXT = { queued: t("排队中"), running: t("渲染中"), done: t("完成"), failed: t("失败"), cancelled: t("已取消") };
 export const RECIPE_NAME = { image: t("出图"), t2v: t("文生视频"), i2v: t("图生视频"), fl2v: t("首尾帧"), ref: t("全能参考"),
-  motion: t("动作迁移"), swap: t("视频换人"), vedit: t("视频编辑"), film: t("成片") };
+  motion: t("动作迁移"), swap: t("视频换人"), vedit: t("视频编辑"), film: t("成片"), import: t("导入的视频") };

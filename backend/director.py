@@ -161,6 +161,21 @@ def current_take(pid: str, shot: dict[str, Any]) -> dict[str, Any] | None:
     return chosen or (plain[0] if plain else done[0] if done else None)  # listing() is newest first
 
 
+async def import_take(pid: str, sid: str, ref: str) -> dict[str, Any]:
+    """「导入视频」: a finished video (an upload or a work) becomes a take of this shot."""
+    doc = load(pid)
+    shot = doc["shots"][_shot_index(doc, sid)]
+    src = recipes.resolve(ref)
+    if media.kind_of(src) != "video":
+        raise DirectorError("只能导入视频")
+    info = await media.run(media.probe, src)
+    if not info.get("duration") or not info.get("width"):
+        raise DirectorError("读不出这个视频的尺寸或时长，文件可能坏了")
+    name = shot.get("title") or f"第 {_shot_index(doc, sid) + 1} 镜"
+    return await jobs.import_video(src, f"{doc['title']} · {name} · 导入", source=ref, project=pid, shot=sid,
+                                   origin="director")
+
+
 def _shot_index(doc: dict[str, Any], sid: str) -> int:
     for i, s in enumerate(doc["shots"]):
         if s["id"] == sid:

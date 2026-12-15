@@ -159,6 +159,8 @@ async function studio(root, pid) {
   const ICON = { edit: '<path d="M10.5 2.5l3 3L6 13H3v-3z"/>', remove: '<path d="M4 4l8 8M12 4l-8 8"/>',
     plus: '<path d="M8 3v10M3 8h10"/>' };
   const cardFileIn = h("input", { type: "file", hidden: true, multiple: true, accept: "image/png,image/jpeg,image/webp,audio/*" });
+  // 导入视频 (a shot's take from a finished video)
+  const shotFileIn = h("input", { type: "file", hidden: true, accept: "video/mp4,video/quicktime,video/webm" });
   cardFileIn.onchange = async () => {
     for (const f of cardFileIn.files) {
       try {
@@ -610,6 +612,11 @@ async function studio(root, pid) {
     } }, t("AI 先写出来"));
     const r1 = h("button.btn.go", { onclick: () => renderShots([s.id], 1, r1) }, t("渲染这一镜"));
     const r2 = h("button.btn", { onclick: () => renderShots([s.id], 2, r2) }, t("再抽 2 条"));
+    const imp = h("button.btn", { onclick: () => popMenu(imp, [
+      [t("上传视频文件…"), () => { shotFileIn.onchange = () => importFile(s, imp); shotFileIn.click(); }],
+      [t("从作品或素材选…"), () => pickExisting({ title: t("选一段视频作为这一镜"), kinds: ["video"], room: 1,
+        onPick: ([it]) => importTake(s, it.ref, imp) })]]),
+      title: t("用一段做好的视频当这一镜，不用渲染") }, t("导入视频"));
     takesBox = h("div.takes");
     clear(inspector,
       h("div.head", h("span.num", two(i + 1)), title),
@@ -623,7 +630,7 @@ async function studio(root, pid) {
           extend: t("把上一镜最后 1.6 秒的画面和声音锁住接着拍，动作、运镜和声音都连着，像一个长镜头。") }[s.link] || "")),
       h("div.field", h("div.block-head", h("label.label", { style: { flex: 1 } }, t("提示词")), writeBtn,
         s.prompt ? h("button.btn.small.ghost", { onclick: () => { s.prompt = ""; prompt.value = ""; save(); } }, t("改回自动")) : null), prompt),
-      h("div.btn-row", r1, r2),
+      h("div.btn-row", r1, r2, imp, shotFileIn),
       h("div.block", h("h2", t("这一镜的候选")), takesBox));
     drawTakes();
   }
@@ -704,7 +711,29 @@ async function studio(root, pid) {
     syncTakes(takesBox, shotJobs(s.id), {
       chosenId: cur && cur.id, compact: false,
       onChoose: (job) => { s.chosen = job.id; save(); drawStrip(); drawTakes(); },
-    }, h("p.empty-note", { style: { gridColumn: "1/-1" } }, t("还没有渲染。点「渲染这一镜」。")));
+    }, h("p.empty-note", { style: { gridColumn: "1/-1" } }, t("还没有渲染。点「渲染这一镜」，或者「导入视频」。")));
+  }
+
+  // 导入视频: a finished video becomes a take of this shot and is chosen right away (合成、接上一镜 use it)
+  async function importFile(s, btn) {
+    const f = shotFileIn.files[0];
+    shotFileIn.value = "";
+    if (!f) return;
+    try {
+      const m = await busy(btn, t("上传中…"), () => upload(f));
+      if (m.kind !== "video") throw new Error(t("只能导入视频"));
+      await importTake(s, m.ref, btn);
+    } catch (e) { toast(e.message, true); }
+  }
+  async function importTake(s, ref, btn) {
+    await flush();
+    try {
+      const job = await busy(btn, t("导入中…"), () => api(`api/projects/${pid}/shots/${s.id}/import`, { body: { ref } }));
+      s.chosen = job.id;
+      if (job.duration) s.seconds = Math.min(20, Math.max(1, Math.round(job.duration * 10) / 10));
+      save(); await refreshJobs(); drawStrip(); drawInspector();
+      toast(t("已导入，并选作这一镜"));
+    } catch (e) { toast(e.message, true); }
   }
 
   async function renderShots(ids, count, btn) {

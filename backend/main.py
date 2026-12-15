@@ -520,6 +520,16 @@ async def project_split(pid: str, req: SplitReq) -> dict[str, str]:
     return {"task": jobs.spawn_task(prompts.split_story(doc, req.story, req.total, req.count))}
 
 
+class ImportReq(BaseModel):
+    ref: str = Field(..., min_length=3, max_length=200)
+
+
+@app.post("/api/projects/{pid}/shots/{sid}/import")
+async def shot_import(pid: str, sid: str, req: ImportReq) -> dict[str, Any]:
+    """「导入视频」: use a finished video (uploaded, or an earlier work) as one of this shot's takes."""
+    return jobs.public(await director.import_take(pid, sid, req.ref))
+
+
 @app.post("/api/projects/{pid}/shots/{sid}/prompt")
 async def shot_prompt(pid: str, sid: str) -> dict[str, str]:
     doc = director.load(pid)

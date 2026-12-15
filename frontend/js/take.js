@@ -119,7 +119,7 @@ function actions(job, ctx) {
   }
   // the rest sit behind ⋯ so a card shows one or two clear actions, not a row of small words
   const more = [];
-  if (ctx.onReuse && job.kind !== "film") more.push([t("复用参数"), () => ctx.onReuse(job)]);
+  if (ctx.onReuse && job.kind !== "film" && job.recipe !== "import") more.push([t("复用参数"), () => ctx.onReuse(job)]);
   if (job.status === "done" && job.kind !== "image") more.push([t("导出首帧 / 尾帧"), () => exportFrames(job)]);
   if (job.status === "done" && job.kind !== "image") {
     more.push([t("续拍：接着往下拍"), () => useIn("extend", job)]);

@@ -9,7 +9,9 @@ from __future__ import annotations
 import asyncio
 import errno
 import json
+import os
 import re
+import shutil
 import sys
 import time
 import traceback
@@ -160,6 +162,38 @@ def submit(recipe: str, kind: str, params: dict[str, Any], **extra: Any) -> dict
     return job
 
 
+async def import_video(src: Path, title: str, **extra: Any) -> dict[str, Any]:
+    """A finished video brought in from outside (导演台「导入视频」): recorded as a done take of recipe "import",
+    so choosing it, 接上一镜 / 无缝续拍 from it, 合成成片 and 模型放大 all treat it like a rendered one.
+    The take gets its own file: an MP4 is hard-linked (copied across file systems), anything else becomes an
+    MP4 at 24 fps, so deleting the take never touches the original upload or work."""
+    jid = time.strftime("%y%m%d-%H%M%S") + "-" + uuid.uuid4().hex[:4]
+    out = config.OUTPUTS / f"{jid}.mp4"
+    if src.suffix.lower() == ".mp4":
+        try:
+            os.link(src, out)
+        except OSError:
+            await asyncio.to_thread(shutil.copy2, src, out)
+    else:
+        info = await media.run(media.probe, src)
+        await media.run(media.cut, src, 0.0, float(info.get("duration") or 0), out)
+    now = time.time()
+    job = {
+        "id": jid, "recipe": "import", "kind": "video", "params": {"title": title, "source": extra.pop("source", "")},
+        "title": title[:80], "status": "done", "progress": 100.0, "stage": "", "error": "", "output": out.name,
+        "poster": "", "created": now, "started": now, "finished": now,
+        "parent": None, "project": None, "shot": None, "starred": False, **extra,
+    }
+    try:
+        await _finish(job)
+    except Exception:
+        out.unlink(missing_ok=True)
+        raise
+    JOBS[jid] = job
+    _save()
+    return job
+
+
 # ------------------------------------------------------------------ finishing passes
 # "二采": re-render the take at a higher resolution with a light denoise (tela canvas pass).
 # "模型放大": run an upscale model (ESRGAN / RCAN … from models/upscale_models) over every frame.
@@ -177,6 +211,8 @@ def _pass_params(src: dict[str, Any]) -> dict[str, Any]:
 
 def can_refine(src: dict[str, Any]) -> str | None:
     """Why a take cannot get a 二采 pass (None = it can)."""
+    if src["recipe"] == "import":
+        return "导入的视频没有提示词，不能二采，可以用模型放大"
     recipe = recipes.BY_ID.get(src["recipe"]) or {}
     if recipe.get("refine") is False:
         return f"「{recipe['name']}」的结果不能二采，可以用模型放大"
