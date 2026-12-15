@@ -1,0 +1,77 @@
+# On every push and pull request: the tests on Linux, both programs built (downloadable from the run's
+# artifacts), and on Windows a smoke test of the real program.
+name: ci
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: ffmpeg (for the media tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: make frontend
+      - run: make frontend-test
+      - run: make test
+        env:
+          TEST_FFMPEG_DIR: /usr/bin
+      - name: build the Linux and Windows packages
+        run: make release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: tela-workbench-${{ github.sha }}
+          path: dist/*
+          retention-days: 14
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: go vet ./...
+      - run: go build -o workbench.exe ./cmd/workbench
+      - name: smoke test (start, the page, the check-up, the ffmpeg download, stop)
+        shell: pwsh
+        run: |
+          $root = Join-Path $env:RUNNER_TEMP "wb"
+          $base = "http://127.0.0.1:7860"
+          function logs { Get-Content "$root/var/web.log", "$root/var/runner.log" -ErrorAction SilentlyContinue }
+          ./workbench.exe version
+          ./workbench.exe --root $root start
+          if ($LASTEXITCODE -ne 0) { logs; exit 1 }
+          Invoke-RestMethod "$base/api/status" | ConvertTo-Json -Depth 4
+          $ck = Invoke-RestMethod "$base/api/checkup?fresh=1"
+          $ck.checks | Format-Table id, status, detail -AutoSize | Out-String -Width 220
+          Invoke-RestMethod -Method Post "$base/api/checkup/fix" -ContentType "application/json" -Body '{"action":"ffmpeg"}' | Out-Null
+          for ($i = 0; $i -lt 120; $i++) {
+            Start-Sleep 2
+            $ck = Invoke-RestMethod "$base/api/checkup?fresh=1"
+            $job = $ck.jobs | Where-Object id -eq "ffmpeg"
+            if ($job.status -ne "running") { break }
+          }
+          $job | Format-List
+          $ck.checks | Where-Object id -eq "ffmpeg" | Format-List
+          Get-ChildItem "$root/var/tools/ffmpeg"
+          if ($job.status -ne "done") { logs; exit 1 }
+          ./workbench.exe --root $root status
+          ./workbench.exe --root $root stop
+          if ($LASTEXITCODE -ne 0) { logs; exit 1 }
+          Start-Sleep 2
+          ./workbench.exe --root $root status
+          try { Invoke-RestMethod "$base/api/status" -TimeoutSec 3; Write-Error "the page still answers after stop"; exit 1 } catch { "stopped" }

@@ -1,0 +1,211 @@
+package web
+
+import (
+	"context"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/moyuwangzi/tela-workbench/internal/apperr"
+	"github.com/moyuwangzi/tela-workbench/internal/director"
+	"github.com/moyuwangzi/tela-workbench/internal/llm"
+	"github.com/moyuwangzi/tela-workbench/internal/media"
+)
+
+func (s *Server) task(r *http.Request) (any, error) {
+	t := s.Tasks.Get(r.PathValue("tid"))
+	if t == nil {
+		return nil, apperr.NotFound("任务已过期，请重新发起")
+	}
+	return t, nil
+}
+
+func taskReply(id string) map[string]string { return map[string]string{"task": id} }
+
+// llmStatus: is the prompt AI reachable? Asked only when someone looks (settings page, 「重新检测」).
+func (s *Server) llmStatus(r *http.Request) (any, error) { return s.LLM.Status(r.Context()), nil }
+
+type promptReq struct {
+	Recipe     *string             `json:"recipe"`
+	Idea       string              `json:"idea"`
+	Inputs     map[string][]string `json:"inputs"`
+	Seconds    *float64            `json:"seconds"`
+	Sound      *string             `json:"sound"`
+	VideoStart float64             `json:"video_start"`
+	Aspect     *string             `json:"aspect"` // 出图 / 改图: "auto" lets the expander pick (or keep) the canvas
+}
+
+func (s *Server) makePrompt(r *http.Request) (any, error) {
+	var req promptReq
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	switch {
+	case req.Recipe == nil:
+		return nil, invalid("recipe 必填")
+	case req.Seconds != nil && (*req.Seconds < 1 || *req.Seconds > 22):
+		return nil, invalid("seconds 要在 1 到 22 之间")
+	case req.Sound != nil && *req.Sound != "generate" && *req.Sound != "none" && *req.Sound != "keep":
+		return nil, invalid("sound 只能是 generate / none / keep")
+	case req.VideoStart < 0:
+		return nil, invalid("video_start 不能小于 0")
+	}
+	seconds, sound, aspect := 5.0, "generate", "auto"
+	if req.Seconds != nil {
+		seconds = *req.Seconds
+	}
+	if req.Sound != nil {
+		sound = *req.Sound
+	}
+	if req.Aspect != nil {
+		aspect = *req.Aspect
+	}
+	hasInputs := false
+	for _, v := range req.Inputs {
+		hasInputs = hasInputs || len(v) > 0
+	}
+	if strings.TrimSpace(req.Idea) == "" && !hasInputs {
+		return nil, apperr.User("先写一句想法，或者放上素材")
+	}
+	recipe := *req.Recipe
+	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
+		return s.Prompts.ForRecipe(ctx, recipe, req.Idea, req.Inputs, seconds, sound, req.VideoStart, aspect)
+	})), nil
+}
+
+type splitReq struct {
+	Story *string  `json:"story"`
+	Total *float64 `json:"total"`
+	Count *int     `json:"count"`
+}
+
+func (s *Server) projectSplit(r *http.Request) (any, error) {
+	var req splitReq
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	switch {
+	case req.Story == nil:
+		return nil, invalid("story 必填")
+	case len([]rune(*req.Story)) < 2:
+		return nil, invalid("story 至少 2 个字")
+	case req.Total != nil && (*req.Total < 4 || *req.Total > 180):
+		return nil, invalid("total 要在 4 到 180 之间")
+	case req.Count != nil && (*req.Count < 1 || *req.Count > 24):
+		return nil, invalid("count 要在 1 到 24 之间")
+	}
+	doc, err := s.Director.Load(r.PathValue("pid"))
+	if err != nil {
+		return nil, err
+	}
+	total, count := 20.0, 0
+	if req.Total != nil {
+		total = *req.Total
+	}
+	if req.Count != nil {
+		count = *req.Count
+	}
+	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
+		return s.Prompts.SplitStory(ctx, doc, *req.Story, total, count)
+	})), nil
+}
+
+func (s *Server) shotPrompt(r *http.Request) (any, error) {
+	doc, err := s.Director.Load(r.PathValue("pid"))
+	if err != nil {
+		return nil, err
+	}
+	idx, err := director.ShotIndex(doc, r.PathValue("sid"))
+	if err != nil {
+		return nil, err
+	}
+	shot := &doc.Shots[idx]
+	chained := idx > 0 && (shot.Link == "chain" || shot.Link == "extend")
+	extend := chained && shot.Link == "extend"
+	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
+		if idx > 0 {
+			return s.Prompts.ShotPromptResult(ctx, doc, shot, &doc.Shots[idx-1], chained, "", extend)
+		}
+		return s.Prompts.ShotPromptResult(ctx, doc, shot, nil, chained, "", extend)
+	})), nil
+}
+
+type analyzeReq struct {
+	Ref *string `json:"ref"`
+}
+
+func (s *Server) cardAnalyze(r *http.Request) (any, error) {
+	var req analyzeReq
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	if req.Ref == nil {
+		return nil, invalid("ref 必填")
+	}
+	path, err := s.Planner.Refs.Resolve(*req.Ref)
+	if err != nil {
+		return nil, err
+	}
+	if media.KindOf(path) != "image" {
+		return nil, apperr.User("只能识别图片")
+	}
+	lang := "zh"
+	if v, ok := r.Header["X-Ui-Lang"]; ok && len(v) > 0 {
+		lang = v[0]
+	}
+	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
+		return s.Prompts.AnalyzeCard(ctx, path, lang)
+	})), nil
+}
+
+type modelsReq struct {
+	ID       *string `json:"id"`
+	Provider *string `json:"provider"`
+	BaseURL  string  `json:"base_url"`
+	APIKey   string  `json:"api_key"` // empty = the saved key of profile `id`, if its address is unchanged
+}
+
+// llmModels asks a provider which models it has. The saved key is used only for the address it was saved with.
+func (s *Server) llmModels(r *http.Request) (any, error) {
+	var req modelsReq
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	provider := "custom"
+	if req.Provider != nil {
+		provider = *req.Provider
+	}
+	if provider != "local_llama" && provider != "custom" {
+		return nil, invalid("provider 只能是 local_llama / custom")
+	}
+	upstream := func(err error) error {
+		if e, ok := apperr.As(err); ok && e.Status == http.StatusBadGateway {
+			return err
+		}
+		return apperr.Upstream("%s", apperr.Message(err))
+	}
+	var base, key string
+	if provider == "local_llama" {
+		b, k, err := llm.LocalEndpoint(s.Cfg)
+		if err != nil {
+			return nil, upstream(err)
+		}
+		base, key = b, k
+	} else {
+		base = strings.TrimRight(strings.TrimSpace(req.BaseURL), "/")
+		if !httpURL.MatchString(base) {
+			return nil, apperr.User("先填接口地址（http:// 或 https:// 开头）")
+		}
+		key = req.APIKey
+		if key == "" && req.ID != nil && *req.ID != "" {
+			if saved, ok := s.Settings.Profile(*req.ID); ok && strings.TrimRight(saved.BaseURL, "/") == base {
+				key = saved.APIKey
+			}
+		}
+	}
+	ids, err := llm.ListModels(r.Context(), base, key, 10*time.Second)
+	if err != nil {
+		return nil, upstream(err)
+	}
+	return map[string]any{"models": ids}, nil
+}

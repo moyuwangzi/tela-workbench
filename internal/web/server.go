@@ -1,0 +1,326 @@
+// Package web is the HTTP API and the page. It never renders anything itself: jobs go into the database
+// and the runner process picks them up; engine control goes to the runner over its socket.
+//
+// All browser URLs are relative so the page also works behind a path proxy such as
+// https://jupyter.example.org/user/<you>/proxy/<port>/ (set WORKBENCH_PUBLIC_URL).
+package web
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"io/fs"
+	"log"
+	"net/http"
+	"net/url"
+	"os"
+	"path"
+	"path/filepath"
+	"runtime/debug"
+	"strings"
+
+	"github.com/moyuwangzi/tela-workbench/internal/apperr"
+	"github.com/moyuwangzi/tela-workbench/internal/checkup"
+	"github.com/moyuwangzi/tela-workbench/internal/config"
+	"github.com/moyuwangzi/tela-workbench/internal/director"
+	"github.com/moyuwangzi/tela-workbench/internal/downloads"
+	"github.com/moyuwangzi/tela-workbench/internal/engine"
+	"github.com/moyuwangzi/tela-workbench/internal/jobs"
+	"github.com/moyuwangzi/tela-workbench/internal/library"
+	"github.com/moyuwangzi/tela-workbench/internal/llm"
+	"github.com/moyuwangzi/tela-workbench/internal/media"
+	"github.com/moyuwangzi/tela-workbench/internal/prompts"
+	"github.com/moyuwangzi/tela-workbench/internal/recipes"
+	"github.com/moyuwangzi/tela-workbench/internal/refs"
+	"github.com/moyuwangzi/tela-workbench/internal/settings"
+	"github.com/moyuwangzi/tela-workbench/internal/sharing"
+	"github.com/moyuwangzi/tela-workbench/internal/store"
+	"github.com/moyuwangzi/tela-workbench/internal/tela"
+	"github.com/moyuwangzi/tela-workbench/internal/uploads"
+	"github.com/moyuwangzi/tela-workbench/internal/webui"
+)
+
+// Runner is the web side's view of the runner process.
+type Runner interface {
+	// State is what the runner is doing with the engine right now (action "" = nothing).
+	State(ctx context.Context) (action, message string)
+	// Engine starts, stops, restarts or frees the engine.
+	Engine(ctx context.Context, action string) error
+}
+
+// Server holds everything the handlers use.
+type Server struct {
+	Cfg       *config.Config
+	DB        *store.DB
+	Media     *media.Tools
+	Rules     engine.Rules
+	Settings  settings.Store
+	Planner   recipes.Planner
+	Uploads   uploads.Service
+	Library   library.Service
+	Director  director.Service
+	Jobs      *jobs.Service
+	Tela      *tela.Client
+	Runner    Runner
+	LLM       *llm.Client
+	Prompts   *prompts.Writer
+	Tasks     *Tasks
+	Downloads *downloads.Service
+	Sharing   *sharing.Service
+	Checkup   *checkup.Checker
+	Version   string // the binary's version (set by main)
+	Exe       string // the program file, replaced by an update (set by main; "" = cannot update)
+	Log       *log.Logger
+	UI        fs.FS // the web page: embedded, or Cfg.Frontend on disk
+	stop      context.CancelFunc
+	checkup   checkupCache
+	update    updateState
+}
+
+// New wires the services of one install.
+func New(cfg *config.Config, db *store.DB, runner Runner) *Server {
+	tools := &media.Tools{Dir: cfg.FFmpegDir, Managed: cfg.FFmpegManaged(), SIF: cfg.SIF, ContainerOK: cfg.ContainerOK}
+	set := settings.Store{DB: db}
+	rules := engine.Rules{Models: cfg.Models, Settings: set}
+	roots := refs.Roots{Uploads: cfg.Uploads, Outputs: cfg.Outputs, Derived: cfg.Derived}
+	planner := recipes.Planner{Rules: rules, Media: tools, Refs: roots}
+	var kick func()
+	if k, ok := runner.(interface{ Kick() }); ok {
+		kick = k.Kick
+	}
+	ai := &llm.Client{Cfg: cfg, Settings: set}
+	ctx, stop := context.WithCancel(context.Background())
+	ui := webui.FS()
+	if cfg.Frontend != "" {
+		ui = os.DirFS(cfg.Frontend)
+	}
+	up := uploads.Service{Dir: cfg.Uploads, DB: db, Media: tools}
+	films := director.Service{DB: db, Refs: roots}
+	jobsSvc := &jobs.Service{DB: db, Media: tools, Planner: planner, Outputs: cfg.Outputs, Derived: cfg.Derived, Kick: kick}
+	return &Server{
+		Checkup: &checkup.Checker{Cfg: cfg, Rules: rules, Tools: tools, LLMStatus: ai.Status},
+		Sharing: &sharing.Service{DB: db, Refs: roots, Tmp: cfg.Tmp, Director: films, Uploads: up, Jobs: jobsSvc},
+		LLM:     ai, Tasks: NewTasks(ctx), stop: stop,
+		Downloads: &downloads.Service{Models: cfg.Models, HFToken: cfg.HFToken, CivitaiToken: cfg.CivitaiToken},
+		Prompts:   &prompts.Writer{LLM: ai, Planner: planner, Guides: cfg.Guides, Derived: cfg.Derived, Library: db.GetLibrary},
+		Cfg:       cfg, DB: db, Media: tools, Rules: rules, Settings: set,
+		Planner:  planner,
+		Jobs:     jobsSvc,
+		Uploads:  up,
+		Library:  library.Service{DB: db, Refs: roots},
+		Director: films,
+		Tela:     &tela.Client{URL: cfg.TelaURL, Key: cfg.TelaAPIKey},
+		Runner:   runner,
+		Log:      log.New(os.Stderr, "web ", log.LstdFlags),
+		UI:       ui,
+	}
+}
+
+// Close stops the background tasks (the AI requests still running).
+func (s *Server) Close() { s.stop() }
+
+// Handler is the whole site.
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	s.routes(mux)
+	return s.recoverer(s.checkHost(s.sameOrigin(mux)))
+}
+
+// sameOrigin refuses state-changing requests (POST, PUT, DELETE) that a browser sends from another site:
+// the body is read as JSON whatever its Content-Type, so a page elsewhere could otherwise post a "simple"
+// text/plain request to 127.0.0.1 (start downloads, delete takes). Pages opened through
+// WORKBENCH_PUBLIC_URL are same-origin to the browser; that origin is trusted for older browsers too.
+func (s *Server) sameOrigin(next http.Handler) http.Handler {
+	cop := http.NewCrossOriginProtection()
+	if u, err := url.Parse(s.Cfg.PublicURL); err == nil && u.Scheme != "" && u.Host != "" {
+		cop.AddTrustedOrigin(u.Scheme + "://" + u.Host)
+	}
+	cop.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		writeJSON(w, http.StatusForbidden, map[string]string{"detail": "拒绝了来自其他网站的请求"})
+	}))
+	return cop.Handler(next)
+}
+
+// checkHost blocks DNS rebinding from random web pages. A proxy such as jupyter-server-proxy forwards the
+// browser's Host unchanged, so WORKBENCH_PUBLIC_URL's host is allowed too.
+func (s *Server) checkHost(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		host := r.Host
+		if i := strings.LastIndexByte(host, ':'); i >= 0 {
+			host = host[:i]
+		}
+		host = strings.Trim(host, "[]")
+		if !s.Cfg.AllowedHosts[host] {
+			writeJSON(w, http.StatusForbidden, map[string]string{"detail": "host '" + host + "' not allowed"})
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (s *Server) recoverer(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			if v := recover(); v != nil {
+				if v == http.ErrAbortHandler {
+					panic(v)
+				}
+				s.Log.Printf("panic in %s %s: %v\n%s", r.Method, r.URL.Path, v, debug.Stack())
+				writeJSON(w, http.StatusInternalServerError, map[string]string{"detail": "Internal Server Error"})
+			}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// ------------------------------------------------------------------ responses
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	w.Write(b)
+}
+
+// writeGzipJSON compresses big answers that are polled through a proxy (only JSON: gzip on video files
+// would break seeking).
+func writeGzipJSON(w http.ResponseWriter, r *http.Request, v any) {
+	b, err := json.Marshal(v)
+	if err != nil {
+		http.Error(w, err.Error(), http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", "application/json")
+	if strings.Contains(r.Header.Get("Accept-Encoding"), "gzip") && len(b) > 2048 {
+		var buf bytes.Buffer
+		zw, _ := gzip.NewWriterLevel(&buf, 5)
+		zw.Write(b)
+		zw.Close()
+		w.Header().Set("Content-Encoding", "gzip")
+		w.Header().Set("Vary", "Accept-Encoding")
+		b = buf.Bytes()
+	}
+	w.Write(b)
+}
+
+// fail answers an error as {"detail": message}: the user's mistakes with their status, anything else 500.
+func (s *Server) fail(w http.ResponseWriter, r *http.Request, err error) {
+	if e, ok := apperr.As(err); ok {
+		writeJSON(w, e.Status, map[string]string{"detail": e.Msg})
+		return
+	}
+	var te *tela.Error
+	if errors.As(err, &te) {
+		writeJSON(w, http.StatusBadGateway, map[string]string{"detail": te.Msg})
+		return
+	}
+	s.Log.Printf("%s %s: %v", r.Method, r.URL.Path, err)
+	writeJSON(w, http.StatusInternalServerError, map[string]string{"detail": err.Error()})
+}
+
+// api adapts a handler that returns its answer (or an error) to http.HandlerFunc.
+func (s *Server) api(h func(r *http.Request) (any, error)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		v, err := h(r)
+		if err != nil {
+			s.fail(w, r, err)
+			return
+		}
+		writeJSON(w, http.StatusOK, v)
+	}
+}
+
+// invalid is a request that does not match what an endpoint takes (FastAPI's 422).
+func invalid(format string, a ...any) error {
+	return apperr.Wrap(nil, http.StatusUnprocessableEntity, format, a...)
+}
+
+// decode reads a JSON body (at most 32 MB) into v.
+func decode(r *http.Request, v any) error {
+	body, err := io.ReadAll(io.LimitReader(r.Body, 32<<20))
+	if err != nil {
+		return err
+	}
+	if len(bytes.TrimSpace(body)) == 0 {
+		return invalid("请求内容是空的")
+	}
+	if err := json.Unmarshal(body, v); err != nil {
+		return invalid("请求内容格式不对：%v", err)
+	}
+	return nil
+}
+
+// ------------------------------------------------------------------ files
+
+// serveDir serves the files of one folder (never a listing, never outside it). Range requests work, so
+// videos can be seeked.
+func serveDir(dir string, noCache bool) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		name := r.PathValue("path")
+		clean := path.Clean("/" + name)
+		p := filepath.Join(dir, filepath.FromSlash(clean))
+		st, err := os.Stat(p)
+		if err != nil || st.IsDir() || clean == "/" || strings.Contains(name, "\x00") {
+			writeJSON(w, http.StatusNotFound, map[string]string{"detail": "Not Found"})
+			return
+		}
+		if noCache {
+			w.Header().Set("Cache-Control", "no-cache")
+		}
+		http.ServeFile(w, r, p)
+	}
+}
+
+func (s *Server) index(w http.ResponseWriter, r *http.Request) {
+	if r.URL.Path != "/" {
+		writeJSON(w, http.StatusNotFound, map[string]string{"detail": "Not Found"})
+		return
+	}
+	if _, err := fs.Stat(s.UI, "index.html"); err != nil {
+		http.Error(w, "网页还没有构建：运行 make frontend，再 make build", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Cache-Control", "no-cache")
+	http.ServeFileFS(w, r, s.UI, "index.html")
+}
+
+// static serves the page's own files. The built app keeps them under static/ (hashed names under
+// static/assets/ never change, so they are cached for good); a page folder without that level (the old
+// plain-JS frontend, used to compare the two versions) is served from its top.
+func (s *Server) static(w http.ResponseWriter, r *http.Request) {
+	name := path.Clean("/" + r.PathValue("path"))[1:]
+	if name == "" || name == "." || strings.Contains(name, "\x00") {
+		writeJSON(w, http.StatusNotFound, map[string]string{"detail": "Not Found"})
+		return
+	}
+	for _, p := range []string{"static/" + name, name} {
+		if st, err := fs.Stat(s.UI, p); err == nil && !st.IsDir() {
+			if strings.HasPrefix(p, "static/assets/") {
+				w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+			} else {
+				w.Header().Set("Cache-Control", "no-cache")
+			}
+			http.ServeFileFS(w, r, s.UI, p)
+			return
+		}
+	}
+	writeJSON(w, http.StatusNotFound, map[string]string{"detail": "Not Found"})
+}
+
+// NoRunner stands in while the runner process is not reachable: no engine action, and control refused.
+type NoRunner struct{}
+
+// State reports no action.
+func (NoRunner) State(context.Context) (string, string) { return "", "" }
+
+// Engine refuses: only the runner manages tela serve.
+func (NoRunner) Engine(context.Context, string) error {
+	return apperr.Conflict("后台任务进程没有运行：重新打开 Tela 片场，或运行 workbench start")
+}

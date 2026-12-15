@@ -1,6 +1,6 @@
 # 部署指南：从零装好 Tela 片场
 
-这份指南写给代替用户部署的 AI agent（人照着做也行）。目标：在一台 Linux + NVIDIA 显卡的机器上装好 tela 和片场网页，按用户下载的模型逐项验证，最后交给用户一个能用的地址。
+这份指南写给代替用户部署的 AI agent（人照着做也行）。目标：在一台有 NVIDIA 显卡的 Linux 或 Windows 电脑上装好 tela 和片场工作台，按用户下载的模型逐项验证，最后交给用户一个能用的地址。
 
 功能说明和配置项见 [README.md](README.md)。
 
@@ -24,7 +24,7 @@
 |---|---|---|
 | 1 | 仓库克隆到哪个目录？ | `~/tela-workbench` |
 | 2 | tela 已经装了吗？没装的话装到哪？ | 装到 `~/.local`（程序在 `~/.local/bin/tela`） |
-| 3 | 网页用哪个 Python？已有 venv / conda 环境，还是新建一个、建在哪？ | 在仓库里新建 `.venv` |
+| 3 | 构建要用 Go 和 Node.js：机器上已经有了吗？没有的话装到哪？ | 装在用户目录：`~/.local/go`、`~/.local/node` |
 | 4 | 模型目录在哪？已经有 ComfyUI 的 `models/` 吗？ | 有 ComfyUI 就共用它的 `models/`，没有就 `~/.tela/models` |
 | 5 | 要下载哪些模型？（把第 4 节的菜单和大小给用户看，可以一个都不下） | 只下「基础 + FL2VA」，约 53 GB |
 | 6 | 模型目录所在磁盘有多少空间？（agent 可以自己用 `df -h` 查，再请用户确认） | — |
@@ -41,34 +41,38 @@
 ```bash
 nvidia-smi --query-gpu=name,memory.total,memory.used,driver_version --format=csv
 ldd --version | head -1          # glibc 版本：tela 的预编译版需要较新的 glibc
-python3 --version                # 3.10 以上
+go version                       # 1.26 以上；只有构建时需要
+node --version                   # 20.19+ 或 22.12+；只有构建时需要
 which ffmpeg ffprobe             # 没有也行，见下
 df -h <模型目录所在磁盘>
 which apptainer singularity 2>/dev/null
 ```
 
-- **系统**：本项目只适配 Linux。是 Windows 时按下面「用户是 Windows 时」处理；macOS 没有 NVIDIA 显卡，跑不了 tela，如实告诉用户不支持。
-- **显卡**：Ampere（sm_86）、Ada（sm_89）、Blackwell（sm_120）有预编译版。显存 24 GB 起，48 GB 比较从容。
+- **系统**：Linux 按本指南做；Windows 按下面「用户是 Windows 时」做；macOS 没有 NVIDIA 显卡，跑不了 tela，如实告诉用户不支持。
+- **显卡**：Ampere（sm_86）、Ada（sm_89）、Blackwell（sm_120）有预编译版。8 GB 显存就能跑，显存越大越从容。
+- **内存**：16 GB 可以用，一次视频别太长；要跑模型放大最好 32 GB。
 - **glibc 太旧**（tela 报 `GLIBC_2.xx not found`）：用 Apptainer 镜像跑 tela，见第 3 节。
-- **ffmpeg**：没有的话可以用 conda 或静态版装到用户目录，再用 `TELA_FFMPEG_DIR` 指过去。也可以用 Apptainer 镜像里的那份。
+- **ffmpeg**：没有也行，工作台装好后在体检页一键下载静态版（不用 sudo）；也可以用 Apptainer 镜像里的那份。
 
 把发现的问题告诉用户，再继续。
 
 ### 用户是 Windows 时
 
-判断方法：命令行是 PowerShell 或 cmd，`$env:OS` 是 `Windows_NT`，或者没有 `uname`。在 WSL 里运行的不算 Windows，`uname` 会返回 Linux，按 Linux 的步骤做。
+判断方法：命令行是 PowerShell 或 cmd，`$env:OS` 是 `Windows_NT`。在 WSL 里运行的不算 Windows（`uname` 返回 Linux），按 Linux 的步骤做。
 
-先停下来，告诉用户三件事：
+Windows 用发布包，不用构建：
 
-1. 本项目只适配 Linux，作者不维护 Windows 版本，也没有在 Windows 上测试过。
-2. 如果还想用，可以让用户自己电脑上的 agent 来适配。要改的主要是两个 bash 脚本：
-   - `scripts/run_ui.sh`：启动和停止网页；
-   - `scripts/tela_serve.sh`：启动、停止、重启 tela serve，换模型时后端会调用它。
+1. 先告诉用户：Windows 版还没有人实测过，遇到问题请到 GitHub 提交 issue，附上「体检」页下载的诊断包。
+2. 安装 tela（PowerShell，装到 `%LOCALAPPDATA%\tela`，并加进用户的 PATH）：
 
-   它们都会先读 `scripts/env.sh`（加载 `local.env` 和默认值）。后端还会在两个地方调用脚本：`backend/engine.py` 的 `_script()` 调用 `tela_serve.sh`；`backend/config.py` 的 `TELA_WRAPPER`（默认 `scripts/tela.sh`）用来跑模型放大。网页本身是 Python，基本可以跨平台；tela 有原生的 Windows 版（`irm https://raw.githubusercontent.com/sfumato-ai/tela/main/install.ps1 | iex`）。
-3. 要不要适配，由用户决定。
+   ```powershell
+   irm https://raw.githubusercontent.com/sfumato-ai/tela/main/install.ps1 | iex
+   tela doctor
+   ```
 
-用户明确说「要适配」之后才动手；说不要，就到此结束，不要继续安装。适配完照样按第 7 节逐项测试，并在报告里写明这是自行适配的 Windows 版本。
+3. 从 https://github.com/moyuwangzi/tela-workbench/releases 下载 `tela-workbench-…-windows-amd64.zip`，解压到问题 1 的目录。数据放在 `%USERPROFILE%\TelaWorkbench`，`local.env` 也写在那里。
+4. 模型按第 5 节下载（`hf` 命令在 PowerShell 里一样能用，把 `$M` 换成 `$env:M` 或直接写路径）。
+5. 启动：`.\workbench.exe start`，然后按第 6、7 节配置和测试；命令里的 `bin/workbench` 换成 `.\workbench.exe`，`curl` 换成 `curl.exe`（Windows 10 起自带）。ffmpeg 缺的话用体检页的一键下载。
 
 ---
 
@@ -76,8 +80,7 @@ which apptainer singularity 2>/dev/null
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sfumato-ai/tela/main/install.sh | TELA_INSTALL_DIR=<问题2的目录> sh
-<目录>/bin/tela --version
-<目录>/bin/tela doctor           # 检查 GPU、显存、内存、模型、ffmpeg
+<目录>/bin/tela doctor           # 版本，以及 GPU、显存、内存、模型、ffmpeg 的检查
 ```
 
 `TELA_VERSION` 可以指定版本（默认最新）。
@@ -92,20 +95,33 @@ apptainer build ~/.local/share/tela/tela-ffmpeg.sif <仓库>/scripts/tela.def
 
 ---
 
-## 4. 安装片场网页
+## 4. 安装片场工作台
+
+没有 Go 或 Node 时，装到用户目录（不用 sudo），装完把 `bin` 加进这次会话的 PATH：
+
+```bash
+# Go：https://go.dev/dl/ 的 linux-amd64 包
+curl -fsSL https://go.dev/dl/go1.26.0.linux-amd64.tar.gz | tar -xz -C ~/.local && export PATH=~/.local/go/bin:$PATH
+# Node.js：https://nodejs.org/ 的 linux-x64 包（22 LTS），解压后改名为 ~/.local/node
+export PATH=~/.local/node/bin:$PATH
+```
+
+版本号以官网上的最新版为准。Go 发现 `go.mod` 要求更新的版本时会自己下载对应的工具链。
 
 ```bash
 git clone https://github.com/moyuwangzi/tela-workbench.git <问题1的目录>
 cd <问题1的目录>
-python3 -m venv .venv && .venv/bin/pip install -r requirements.txt     # 或用户指定的环境
+make frontend && make build        # 网页（npm ci + vite）和程序（go build），得到 bin/workbench
+bin/workbench version
 cp local.env.example local.env
-scripts/fetch_prompt_guides.sh     # MiniMax 官方提示词指南，下到 var/prompt_guides/（几百 KB）
+bin/workbench fetch-guides         # MiniMax 官方提示词指南，下到 var/prompt_guides/（几百 KB；网页启动时缺了也会自己下）
 ```
+
+构建好以后运行只要 `bin/workbench`（网页已经打包在里面），Go 和 Node 只在构建和更新时用到。
 
 按第 1 节的回答编辑 `local.env`，只改需要的行：
 
 ```bash
-WORKBENCH_PYTHON=<仓库>/.venv/bin/python
 TELA_BIN=<tela 路径>                  # 不在 PATH 里时
 TELA_MODELS=<模型目录>
 TELA_CPUS=0-7  WORKBENCH_CPUS=0-7      # 有限制时
@@ -113,7 +129,9 @@ WORKBENCH_PUBLIC_URL=https://…/proxy/7860/   # 经代理访问时，末尾的 
 LLAMA_URL=http://127.0.0.1:8080/v1     # 本地 LLM 的地址（可选）
 ```
 
-可选：「提升画质」里的 ESRGAN 类放大模型需要 PyTorch。先按 CUDA 版本装好 PyTorch，再 `pip install -r requirements-upscale.txt`。tela 自带的 SeedVR2 / RelayVSR 不需要这一步。
+多人共用、内存有限的会话（比如 JupyterHub、HTCondor、Slurm 作业）建议再加一行 `WORKBENCH_MEM_LIMIT_GB=<会话内存上限减 1 左右>`（体检页的「内存」一项会给出建议值）：任务把内存用到这个数时，工作台会先停掉它并说明原因，而不是让系统把整个会话停掉。
+
+可选：「提升画质」里的 ESRGAN 类放大模型由程序里带的 `upscale.py` 运行，需要 Python 和 PyTorch。先建一个环境、按 CUDA 版本装好 PyTorch，再 `pip install -r requirements-upscale.txt`，然后在 `local.env` 里写 `WORKBENCH_PYTHON=<这个环境的 python>`。tela 自带的 SeedVR2 / RelayVSR 不需要这一步。
 
 ---
 
@@ -184,11 +202,18 @@ hf download Comfy-Org/SeedVR2 diffusion_models/seedvr2_3b_int8_convrot.safetenso
 
 ```bash
 cd <仓库>
-scripts/run_ui.sh start                        # 网页
+bin/workbench start                            # 网页和后台任务进程；等网页能访问了才返回，并打印地址
+bin/workbench status                           # 两个进程、引擎、队列
 curl -s http://127.0.0.1:7860/api/status       # 能返回 JSON 就行
 ```
 
-引擎（tela serve）不用手动启动，第一个任务会自动起来。全新安装的默认模型是 10Eros，用户多半没有，所以要按实际下载的模型保存三栏设置（也可以让用户在网页「设置 › 渲染引擎」里选）：
+引擎（tela serve）不用手动启动，第一个任务会让后台任务进程把它起来。全新安装的默认模型是 10Eros，用户多半没有，所以要按实际下载的模型设置三栏。最简单的是让体检按已有的模型自动填：
+
+```bash
+curl -s -X POST http://127.0.0.1:7860/api/checkup/fix -H 'content-type: application/json' -d '{"action":"engine"}'   # 返回改了哪几栏
+```
+
+也可以让用户在网页「设置 › 渲染引擎」里选，或者自己指定：
 
 ```bash
 curl -s -X POST http://127.0.0.1:7860/api/engine -H 'content-type: application/json' -d '{
@@ -202,6 +227,8 @@ curl -s -X POST http://127.0.0.1:7860/api/engine -H 'content-type: application/j
 - 没下 C 时，请求里不写 `ref2va` 这一栏（FL2VA 的基模放进 Ref2VA 栏会被拒绝），C 组的测试跳过。
 - `image` 留空表示出图跟着视频栏走。下了 D 填 `minimax_h3_image_pruned_int8_convrot.safetensors`，下了 E 填 `ideogram_4.6_int8_convrot.safetensors`。文件在子文件夹里时，写相对 `diffusion_models/` 的路径，比如 `ideogram/ideogram_4.6_int8_convrot.safetensors`。
 - 名字以 `GET /api/engine` 返回的 `available` 列表为准。保存时不配套的组合会被拒绝，并说明原因。
+
+装完以后打开网页的「体检」页（`#/checkup`，或 `curl -s http://127.0.0.1:7860/api/checkup?fresh=1`）对一遍：每项是 `ok` / `warn` / `fail`，`fail` 都要处理。缺 ffmpeg 可以 `curl -s -X POST …/api/checkup/fix -H 'content-type: application/json' -d '{"action":"ffmpeg"}'`（下载静态版，放进数据目录的 `var/tools/ffmpeg`，不用 sudo）。
 
 LLM：请用户打开网页「设置 › 写提示词的 AI」，选「本地 llama」或新建 OpenAI 兼容接口，填地址和 key、获取模型、保存。模型要能看图；思考型模型要把「最大输出长度」留足。
 
@@ -217,10 +244,10 @@ LLM：请用户打开网页「设置 › 写提示词的 AI」，选「本地 ll
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:7860/      # 200
 curl -s http://127.0.0.1:7860/api/status                             # engine / guides_ready / queue
 curl -s http://127.0.0.1:7860/api/recipes | python3 -c 'import json,sys; print([r["id"] for r in json.load(sys.stdin)["recipes"]])'
-<tela> --version && <tela> doctor
+<tela> doctor
 ```
 
-- `guides_ready` 为 `true` 才说明第 4 节的 `fetch_prompt_guides.sh` 成功了。
+- `guides_ready` 为 `true` 才说明官方提示词指南下好了（第 4 节的 `fetch-guides`，或网页启动时自动下载；失败原因在 `bin/workbench log web`）。
 - 用户能打开网页，看到左下角的状态灯，就算通过。
 - **一个模型都没下时，到这里就结束。** 告诉用户哪些功能要下哪组模型。
 
@@ -271,14 +298,14 @@ def run(recipe, prompt, **params):
 
 - 提示词可以自己写英文，不依赖 LLM。各玩法的格式见网页「提示词怎么写」，或 `GET /api/recipes` 里的 `guide`。
 - 第一个任务要加载模型（半分钟到几分钟），后面就快了。换栏位、换 LoRA 会重启引擎，属于正常现象。
-- 失败时看 `j["error"]` 和 `scripts/tela_serve.sh log 100`，修好再测同一项。
+- 失败时看 `j["error"]`、`bin/workbench log engine 100`（引擎）和 `bin/workbench log runner 100`（后台任务进程），修好再测同一项。
 
 ### 7.4 收尾
 
 - 删除测试任务：`DELETE /api/jobs/<id>`。只删测试时记下的 id，它们的输出文件会一起删掉。
 - 如果用测试图上传过素材，用 `DELETE /api/uploads/<name>` 删掉。
 - 给用户一份报告，包括：
-  - 装在哪：仓库、tela、Python 环境、模型目录。
+  - 装在哪：仓库、tela、模型目录；装了 ESRGAN 放大的话还有 Python 环境。
   - 访问地址。
   - 每组模型的测试结果（通过 / 失败 / 没下载所以没测）。
   - 还缺哪些模型，对应少了哪些功能。
@@ -291,18 +318,21 @@ def run(recipe, prompt, **params):
 - **服务器、远程机器、经代理访问的**：不需要，跳过。
 - **个人电脑**：有了快捷方式，点一下就会在网页没运行时先启动它，然后用**默认浏览器**打开 `http://127.0.0.1:7860/`。引擎不用管，第一个任务会自动起来。
 
+**Windows**：没有自动的快捷方式。请用户右键 `workbench.exe`，选「固定到开始屏幕」或「固定到任务栏」；点它就是需要时先启动、再用默认浏览器打开，任务栏右下角出现托盘图标。
+
 **Linux 桌面**（GNOME、KDE、XFCE 等）：
 
 ```bash
-scripts/shortcut.sh install             # 应用菜单里加「Tela 片场」
-scripts/shortcut.sh install --desktop   # 桌面上也放一个图标
-scripts/shortcut.sh remove              # 去掉
+bin/workbench shortcut install             # 应用菜单里加「Tela 片场」
+bin/workbench shortcut install --desktop   # 桌面上也放一个图标
+bin/workbench shortcut remove              # 去掉
 ```
 
-- 右键图标有「停止」，会关掉网页和引擎。快捷方式调用的是 `scripts/open.sh`，在终端里运行效果一样。
-- 打开浏览器用的是 `xdg-open`，也就是系统设置里的默认浏览器。
+- 点菜单项就是运行 `bin/workbench`（不带命令）：需要时先启动，用默认浏览器（`xdg-open`）打开，并显示托盘图标（打开、渲染和排队数、停止引擎、退出；有任务时「退出」不打断它们）。后台进程意外退出时托盘会把它重启。
+- 右键菜单项有「停止」（`bin/workbench quit`），会关掉网页、后台任务进程、引擎和托盘；有任务在排队或渲染时不停，只提示。
+- 纯 GNOME 要装 AppIndicator 扩展才有托盘（Ubuntu 自带）；没有托盘也能用。
 - 验证：
-  - 请用户在应用菜单里点一次，看浏览器是否打开工作台。
+  - 请用户在应用菜单里点一次，看浏览器是否打开工作台、托盘图标是否出现。
   - 再右键选「停止」，然后点一次，看能不能从停止状态重新启动。
   - GNOME 的桌面图标第一次可能要右键选「允许启动」。
 
@@ -311,12 +341,17 @@ scripts/shortcut.sh remove              # 去掉
 ## 8. 日常使用
 
 ```bash
-scripts/open.sh                                          # 需要时先启动网页，再用默认浏览器打开
-scripts/run_ui.sh start | stop | restart | status | log 100
-scripts/tela_serve.sh start | stop | status | log 100     # 引擎，平时不用管
+bin/workbench                                     # 需要时先启动，再用默认浏览器打开（有桌面时显示托盘图标）
+bin/workbench start | status                      # 启动 / 查看（会打印访问地址）
+bin/workbench stop [web|runner|engine]            # 停止；有任务在排队或渲染时拒绝，--force 强制
+bin/workbench restart [web|runner]                # 只重启网页（web）任何时候都可以，任务不受影响
+bin/workbench log web|runner|engine|tray 100      # 日志
+bin/workbench queue                               # 队列里有几个任务
 ```
 
-网页「设置 › 渲染引擎」里也能启动、停止、释放显存。机器重启或会话结束后，重新运行 `scripts/run_ui.sh start` 即可。
+网页「设置 › 渲染引擎」里也能启动、停止、释放显存。机器重启或会话结束后，重新运行 `bin/workbench start` 即可。
+
+更新到新版本：`git pull && make frontend && make build`，然后 `bin/workbench restart`（有任务时会拒绝，等队列空了再重启；只重启网页可以随时 `bin/workbench restart web`）。用发布包的话，网页「设置 › 关于和更新」一键更新，或运行 `workbench update`（`--rollback` 退回上一个版本）；数据在 `~/TelaWorkbench` 不动。
 
 ---
 
@@ -324,10 +359,17 @@ scripts/tela_serve.sh start | stop | status | log 100     # 引擎，平时不�
 
 | 现象 | 原因和处理 |
 |---|---|
+| 不知道哪里没装好 | 网页「设置 › 打开体检」逐项看；要别人帮忙时下载诊断包发过去（不含 key 和提示词） |
 | `GLIBC_2.xx not found` | 系统太旧：用 Apptainer 镜像（第 3 节） |
 | 浏览器打开是 403 | 经代理访问但没设 `WORKBENCH_PUBLIC_URL`，Host 不在白名单 |
 | 代理地址打开是空白或 404 | 地址末尾少了 `/` |
-| 引擎起不来 | 看 `scripts/tela_serve.sh log`：多半是模型名不对、缺文本编码器或 VAE、显存被别的程序占了 |
+| 引擎起不来 | 看 `bin/workbench log engine`：多半是模型名不对、缺文本编码器或 VAE、显存被别的程序占了 |
+| 网页提示「后台任务进程没有运行」 | `bin/workbench start`；还起不来就看 `bin/workbench log runner` |
+| `stop` / `restart` 说有任务 | 正常：等任务做完，或在网页里取消；确实要停就加 `--force`（正在渲染的任务会失败，排队的下次启动接着跑） |
+| 打开是「网页还没有构建」 | 构建时漏了网页：`make frontend && make build`，再 `bin/workbench restart web` |
+| 双击后端口不是 7860 | 7860 被别的程序占了，自动换了一个；`workbench status` 显示实际地址。想固定端口就在 `local.env` 写 `WORKBENCH_PORT`（被占时会报错而不是换） |
+| 没有托盘图标 | 纯 GNOME 要装 AppIndicator 扩展；没有托盘时从应用菜单右键「停止」；`workbench log tray` 看原因 |
+| 任务失败，说内存快用完了 | `WORKBENCH_MEM_LIMIT_GB` 的内存保护起作用了：先停掉引擎、关掉别的程序再提交，或把上限调高（不要超过会话的真实上限） |
 | `checkpoint not found` | 设置里选的文件不在 `TELA_MODELS/diffusion_models/` 下（子文件夹要写相对路径） |
 | 换了 LoRA 第一条任务很慢 | 正常：tela 只在启动时加载 LoRA，要重启引擎 |
 | 显存不够 | 关掉别的 GPU 程序；或在设置里「释放显存」；放大和生成不会同时跑 |

@@ -1,0 +1,561 @@
+{
+ "recipes": [
+  {
+   "id": "image",
+   "kind": "image",
+   "name": "出图",
+   "blurb": "一句话出一张图。放上参考图，可以保留人物长相或画风。",
+   "slots": [
+    {
+     "key": "refs",
+     "type": "image",
+     "label": "参考图",
+     "min": 0,
+     "max": 3,
+     "tag": "Picture",
+     "hint": "可选。人物、服装或想要的画风"
+    }
+   ],
+   "idea_hint": "例：雨后的东京小巷，一个穿黄色雨衣的女孩回头看镜头",
+   "guide": {
+    "intro": "出图只要一段详细的英文描述，像摄影师写拍摄笔记。用 MiniMax-H3-Image 时，AI 按官方提示词扩写（PE）来写，画幅选「自动」时还会替你挑一个合适的比例；放了参考图就按官方的编辑格式写，用 <Picture N> 指代。",
+    "skeleton": "35mm film still, photorealistic. The young woman from <Picture 1>, [外貌、服装要点],\n[在哪里、在做什么、姿势和表情]. [背景细节]. [光线：方向、时间、色温].\n[镜头：焦段、景深、质感].",
+    "tips": [
+     "先说画面类型和风格，再说主体，然后环境、光线、镜头。",
+     "参考图里必须保留的特征（发型、服装颜色）要写出来，AI 才不会改。",
+     "不要写“高清、杰作、8k”之类的空话，写具体的光和材质更有用。"
+    ]
+   }
+  },
+  {
+   "id": "imgedit",
+   "kind": "image",
+   "name": "改图",
+   "blurb": "在原图上改：换衣服、加减东西、换背景、改姿势或画风，其余保持不变。可以再放参考图，把里面的人物、物品或风格用进来。",
+   "slots": [
+    {
+     "key": "source",
+     "type": "image",
+     "label": "原图",
+     "min": 1,
+     "max": 1,
+     "tag": "Picture",
+     "hint": "要修改的图"
+    },
+    {
+     "key": "refs",
+     "type": "image",
+     "label": "参考图",
+     "min": 0,
+     "max": 7,
+     "tag": "Picture",
+     "hint": "可选。要放进图里的人物、物品，或想要的画风"
+    }
+   ],
+   "idea_hint": "例：把她的白衬衫换成<Picture 2>里的红色皮夹克，背景改成夜晚的霓虹街道，其他不变",
+   "aspect_from": "source",
+   "native_only": true,
+   "guide": {
+    "intro": "改图用 MiniMax-H3-Image 官方提示词扩写（PE）的编辑格式：先给原图和参考图里的东西编号，再写哪些完全保留、哪些改。写想法时直接说要改什么，用“图1、图2”或 <Picture N> 指代素材，AI 会展开成完整的英文描述。",
+    "skeleton": "The [原图里的主体] in <Picture 1> is <Subject 1>. The [参考图里的东西] in <Picture 2> is <Subject 2>.\nThe target image shows <Subject 1> [改成什么样], [和 <Subject 2> 的关系].\n<Subject 1> is partially preserved; [保留的：脸、发型…], while [改掉的].\n[其他编号] is fully preserved.\n[只写改动和新加的内容：材质、光线、和周围怎么融合].",
+    "tips": [
+     "一次说清楚要改的地方，没提到的默认保持原样，不用一一列出。",
+     "画幅选「跟随素材」时跟原图一样；要扩图或裁成别的比例，就直接选那个画幅。",
+     "要把参考图里的衣服、物品放进来，说清楚只借用哪一样（比如“只换外套，脸和发型不变”）。",
+     "图里要出现的文字用引号写原文，AI 会照抄。"
+    ]
+   }
+  },
+  {
+   "id": "t2v",
+   "kind": "video",
+   "lift": true,
+   "name": "文生视频",
+   "blurb": "只用文字描述，生成一段带声音的视频。",
+   "slots": [],
+   "idea_hint": "例：清晨的海边，一只柴犬追着浪花跑，镜头低角度跟拍",
+   "guide": {
+    "intro": "文生视频用 MiniMax 官方的三段格式（T2VA）。",
+    "skeleton": "integrated_multimodal_description: [Shot 1] Live-action, cinematic, [景别] frames [主体和场景]. [按时间顺序的动作]. The camera [运镜]. The young woman with a soft voice (S1) says: <d>[Chinese] 台词原文</d>\n\noverall_soundscape: [环境声、动作声].\n\nnon_diegetic_music: [配乐风格和节奏，没有就写 N/A].",
+    "tips": [
+     "三段固定顺序：integrated_multimodal_description（画面、动作、台词，按时间顺序）→ overall_soundscape（环境声）→ non_diegetic_music（配乐，没有就写 N/A）。",
+     "画面开头写风格和景别（Live-action, cinematic, a medium shot …），再写谁在做什么、往哪个方向，最后一句写镜头怎么动。",
+     "写看得见的东西，不写情绪形容词：“她攥紧雨衣的抽绳”比“她很紧张”好。",
+     "说话的人给固定编号 (S1)，台词原文放进 <d>[Chinese] …</d>，不翻译。",
+     "不要用 || 分段。单段最长 22 秒，更长的片子用导演台分镜头。"
+    ]
+   }
+  },
+  {
+   "id": "i2v",
+   "kind": "video",
+   "lift": true,
+   "name": "图生视频",
+   "blurb": "让一张图动起来。视频的第一帧就是这张图。",
+   "slots": [
+    {
+     "key": "first",
+     "type": "image",
+     "label": "首帧",
+     "min": 1,
+     "max": 1,
+     "tag": "Picture",
+     "hint": "视频从这张图开始"
+    }
+   ],
+   "idea_hint": "例：她转过身，沿着小巷慢慢走远，雨越下越大",
+   "aspect_from": "first",
+   "guide": {
+    "intro": "图生视频（I2VA）：首帧就是你给的图。第一行是固定的首帧对齐句，AI 会自动补上，你只要写“接下来发生什么”。",
+    "skeleton": "For the target video, at 0.00 seconds into the target video, <Picture 1> (from [Shot 1]) is fully referenced.\n\nintegrated_multimodal_description: [Shot 1] Live-action, cinematic, [景别] frames [主体和场景]. [按时间顺序的动作]. The camera [运镜]. The young woman with a soft voice (S1) says: <d>[Chinese] 台词原文</d>\n\noverall_soundscape: [环境声、动作声].\n\nnon_diegetic_music: [配乐风格和节奏，没有就写 N/A].",
+    "tips": [
+     "以首帧里的人物、构图和场景为起点，重点写动作和变化，不用重复描述首帧。",
+     "三段固定顺序：integrated_multimodal_description（画面、动作、台词，按时间顺序）→ overall_soundscape（环境声）→ non_diegetic_music（配乐，没有就写 N/A）。",
+     "画面开头写风格和景别（Live-action, cinematic, a medium shot …），再写谁在做什么、往哪个方向，最后一句写镜头怎么动。",
+     "写看得见的东西，不写情绪形容词：“她攥紧雨衣的抽绳”比“她很紧张”好。",
+     "说话的人给固定编号 (S1)，台词原文放进 <d>[Chinese] …</d>，不翻译。",
+     "不要用 || 分段。单段最长 22 秒，更长的片子用导演台分镜头。"
+    ]
+   }
+  },
+  {
+   "id": "fl2v",
+   "kind": "video",
+   "lift": true,
+   "name": "首尾帧",
+   "blurb": "给开头和结尾两张图，自动补出中间的变化。",
+   "slots": [
+    {
+     "key": "first",
+     "type": "image",
+     "label": "首帧",
+     "min": 1,
+     "max": 1,
+     "tag": "Picture",
+     "hint": "第一帧"
+    },
+    {
+     "key": "last",
+     "type": "image",
+     "label": "尾帧",
+     "min": 1,
+     "max": 1,
+     "tag": "Picture",
+     "hint": "最后一帧"
+    }
+   ],
+   "idea_hint": "例：灯光暗下来，影棚慢慢变成夜晚的街道",
+   "aspect_from": "first",
+   "guide": {
+    "intro": "首尾帧（FL2VA）：给开头和结尾两张图，模型补出中间。第一行的对齐句会按时长自动生成。",
+    "skeleton": "How the reference pictures align with the target video — Picture 1 (from Shot 1) aligns with the 0.00-second mark of the target video; Picture 2 (from Shot 1) aligns with the 4.46-second mark of the target video.\n\nintegrated_multimodal_description: [Shot 1] Live-action, cinematic, [景别] frames [主体和场景]. [按时间顺序的动作]. The camera [运镜]. The young woman with a soft voice (S1) says: <d>[Chinese] 台词原文</d>\n\noverall_soundscape: [环境声、动作声].\n\nnon_diegetic_music: [配乐风格和节奏，没有就写 N/A].",
+    "tips": [
+     "写清楚中间的过程：人物怎么走过去、镜头怎么推过去。两张图差别越大，越要写具体。",
+     "两张图的光线和风格最好一致，否则中间会有明显的跳变。",
+     "三段固定顺序：integrated_multimodal_description（画面、动作、台词，按时间顺序）→ overall_soundscape（环境声）→ non_diegetic_music（配乐，没有就写 N/A）。",
+     "画面开头写风格和景别（Live-action, cinematic, a medium shot …），再写谁在做什么、往哪个方向，最后一句写镜头怎么动。",
+     "写看得见的东西，不写情绪形容词：“她攥紧雨衣的抽绳”比“她很紧张”好。",
+     "说话的人给固定编号 (S1)，台词原文放进 <d>[Chinese] …</d>，不翻译。",
+     "不要用 || 分段。单段最长 22 秒，更长的片子用导演台分镜头。"
+    ]
+   }
+  },
+  {
+   "id": "ref",
+   "kind": "video",
+   "lift": true,
+   "name": "全能参考",
+   "blurb": "角色、场景、道具各放一张图，人物在任何镜头里都认得出。还可以给参考声音。",
+   "slots": [
+    {
+     "key": "refs",
+     "type": "image",
+     "label": "参考图",
+     "min": 1,
+     "max": 4,
+     "tag": "Picture",
+     "hint": "人物、场景、道具，一张图一样东西"
+    },
+    {
+     "key": "audios",
+     "type": "audio",
+     "label": "参考声音",
+     "min": 0,
+     "max": 2,
+     "tag": "Audio",
+     "hint": "可选。人物的声音或想要的音乐风格"
+    }
+   ],
+   "idea_hint": "例：她走进这条小巷，抬头看雨，笑了",
+   "guide": {
+    "intro": "全能参考（Ref2VA）用官方的六段格式。素材按顺序编号，<Picture 1>、<Audio 1> 这些标签就是它们在提示词里的名字。",
+    "skeleton": "subject_definitions:\n<Subject 1> is the young woman shown in <Picture 1>; [脸、发型、服装要点].\n<Subject 2> is the [场景] shown in <Picture 2>; [场景要点].\n\nsummary: [一句话：做什么样的视频，谁、在哪]\n\nretention_analysis: <Subject 1> is fully preserved … <Subject 2> is used as the environment …\n\ndetailed_description: [Shot 1] Live-action, cinematic, [景别]. <Subject 1> [动作] in <Subject 2>. The camera [运镜]. <Subject 1> (S1) says: <d>[Chinese] 台词原文</d>\n\noverall_soundscape: [环境声].\n\nnon_diegetic_music: [配乐，没有就写 N/A].",
+    "tips": [
+     "每个参考素材先在 subject_definitions 里定义成 <Subject N>，后面一律用 Subject 指代。",
+     "一张图只放一个主体（一个人、或一个场景），识别最准。",
+     "retention_analysis 写清楚谁要原样保留（脸、服装），谁只借用（场景、画风）。",
+     "给了 <Audio N> 人声时，在 subject_definitions 写明它是谁的音色，台词写进 detailed_description 的 <d> 里。"
+    ]
+   }
+  },
+  {
+   "id": "motion",
+   "kind": "video",
+   "name": "动作迁移",
+   "blurb": "让你的角色跳出视频里的动作，节奏一帧不差，可以保留原视频的音乐。",
+   "slots": [
+    {
+     "key": "character",
+     "type": "image",
+     "label": "角色",
+     "min": 1,
+     "max": 1,
+     "tag": "Picture",
+     "hint": "要做动作的人，最好是全身图"
+    },
+    {
+     "key": "scene",
+     "type": "image",
+     "label": "场景",
+     "min": 0,
+     "max": 1,
+     "tag": "Picture",
+     "hint": "可选。不放就由文字决定背景"
+    },
+    {
+     "key": "video",
+     "type": "video",
+     "label": "动作视频",
+     "min": 1,
+     "max": 1,
+     "tag": "Video",
+     "hint": "舞蹈或动作参考，镜头固定的效果最好"
+    }
+   ],
+   "idea_hint": "例：动漫风格，在樱花乡道上跳舞，嘴巴闭着微笑",
+   "aspect_from": "video",
+   "sound_options": [
+    "keep",
+    "generate",
+    "none"
+   ],
+   "guide_video": true,
+   "guide": {
+    "intro": "动作迁移也是六段格式：<Video 1> 只提供动作和节奏，人物长相和场景来自图片。",
+    "skeleton": "subject_definitions:\n<Subject 1> is the young woman shown in <Picture 1>; [脸、发型、服装要点].\n<Subject 2> is the [场景] shown in <Picture 2>; [场景要点].\n<Subject 3> is the dance choreography of the performer in <Video 1>, abstracted as a move sequence, excluding the reference performer's identity, face, clothing and background.\n\nsummary: [一句话：做什么样的视频，谁、在哪]\n\nretention_analysis: <Subject 1> is fully preserved … <Subject 2> is used as the environment …\n\ndetailed_description: [Shot 1] Live-action, cinematic, [景别]. <Subject 1> performs <Subject 3> in <Subject 2>, [每段动作的时间和方向]. The camera [运镜]. <Subject 1> (S1) says: <d>[Chinese] 台词原文</d>\n\noverall_soundscape: [环境声].\n\nnon_diegetic_music: [配乐，没有就写 N/A].",
+    "tips": [
+     "一定要写明“只取动作、不要参考视频里那个人的脸和衣服”，否则会串脸。",
+     "动作视频最好是一个连续镜头、机位固定、全身入画；中间有剪辑切换会让动作乱掉。",
+     "选「保留原视频声音」时，节奏和原视频逐帧对齐，适合跳舞卡点。"
+    ]
+   }
+  },
+  {
+   "id": "swap",
+   "kind": "video",
+   "name": "视频换人",
+   "blurb": "把视频里的人换成你的角色。动作、表情、镜头、背景和原声都不变。",
+   "slots": [
+    {
+     "key": "video",
+     "type": "video",
+     "label": "原视频",
+     "min": 1,
+     "max": 1,
+     "tag": "Video",
+     "hint": "要换人的视频，人物完整入画效果最好"
+    },
+    {
+     "key": "character",
+     "type": "image",
+     "label": "新角色",
+     "min": 1,
+     "max": 2,
+     "tag": "Picture",
+     "hint": "角色设定图或全身照。纯色背景最好，否则背景也会被带进视频"
+    },
+    {
+     "key": "pin",
+     "type": "image",
+     "label": "定稿首帧",
+     "min": 0,
+     "max": 1,
+     "tag": "Picture",
+     "hint": "可选。原视频第一帧换好人的样子，开头会严格对上它"
+    }
+   ],
+   "idea_hint": "例：换成穿黄色雨衣的黑色短发女孩，其他都不变",
+   "aspect_from": "video",
+   "aspect_lock": true,
+   "sound_options": [
+    "keep",
+    "none"
+   ],
+   "guide_video": true,
+   "remake": "swap",
+   "refine": false,
+   "guide": {
+    "intro": "视频换人（Viggle Remake）用六段格式。<Video 1> 是原视频，<Picture N> 是新角色；定稿首帧不用写进提示词。",
+    "skeleton": "subject_definitions:\n<Subject 1>: The woman from <Picture 1>, keeping her exact face, hair, build and outfit ([发型、服装要点]).\n\nsummary:\n[video editing + reference generation + audio reuse] Replace the performer in <Video 1> with <Subject 1>, preserving the exact body choreography, facial timing, camera trajectory, environment and lighting from <Video 1> while keeping the original soundtrack from <Audio 1>.\n\nretention_analysis:\n<Subject 1> (throughout [Shot 1]): face, identity, hair and clothing fully_preserved from <Picture 1>.\n<Video 1> (throughout [Shot 1]): scene layout, lighting, camera movement and every gesture attribute_transfer from <Video 1>.\n\ndetailed_description:\n[Shot 1] Live-action [景别] matching the framing and camera movement of <Video 1>. <Subject 1> performs the exact movements of the performer in <Video 1> [按时间写动作]. Hair and clothing react naturally.\n\noverall_soundscape: Matches <Audio 1> verbatim.\n\nnon_diegetic_music: N/A",
+    "tips": [
+     "新角色的长相、发型、服装要在 subject_definitions 里写具体，模型只看文字和图，不认识人名。",
+     "动作照抄原视频即可，不需要自己编动作；重点写清楚“谁换成谁”。",
+     "角色图有背景时，背景也可能被带进视频：用纯色背景的设定图，或在提示词里写明背景保持原视频不变。",
+     "原视频没有声音时，选「静音」。"
+    ]
+   }
+  },
+  {
+   "id": "vedit",
+   "kind": "video",
+   "name": "视频编辑",
+   "blurb": "改视频里的东西：换衣服、换天气、换背景、去掉物体。动作和镜头不变。给一张改好的首帧，整段都会照着改。",
+   "slots": [
+    {
+     "key": "video",
+     "type": "video",
+     "label": "原视频",
+     "min": 1,
+     "max": 1,
+     "tag": "Video",
+     "hint": "要修改的视频"
+    },
+    {
+     "key": "pin",
+     "type": "image",
+     "label": "改好的首帧",
+     "min": 1,
+     "max": 1,
+     "tag": "Picture",
+     "hint": "原视频第一帧改成想要的样子。可以点下面的「AI 改首帧」生成"
+    }
+   ],
+   "idea_hint": "例：把他的黑色 T 恤换成红色连帽卫衣",
+   "aspect_from": "video",
+   "aspect_lock": true,
+   "sound_options": [
+    "keep",
+    "none"
+   ],
+   "guide_video": true,
+   "remake": "edit",
+   "refine": false,
+   "guide": {
+    "intro": "视频编辑（Viggle Remake）只要 2–4 句英文，描述改完之后的画面。改好的首帧会锁住开头，其余帧照着改。",
+    "skeleton": "Live-action [景别] matching <Video 1>. The man now wears a bright red hooded sweatshirt instead of his black t-shirt, [新的样子的细节]. Everything else — his movements, the room, the lighting and the camera — stays exactly as in <Video 1>.",
+    "tips": [
+     "只描述改完的样子，不要提被去掉的东西：写“空旷的山脊”，不要写“去掉风车”。",
+     "改好的首帧决定了最终效果：颜色、款式、光线都以它为准，提示词和它保持一致。",
+     "改动越局部越稳（换衣服、换颜色、换天空）；整个人或整个场景大变样，用「视频换人」或「动作迁移」。",
+     "「AI 改首帧」是整张重画，背景细节可能和原视频不完全一样，成片会跟着首帧走；要求背景一点不变时，用修图软件只改那一块再上传。"
+    ]
+   }
+  },
+  {
+   "id": "extend",
+   "kind": "video",
+   "name": "续拍",
+   "blurb": "接着一段视频往下拍：动作、镜头和声音都从它的结尾无缝接上。成片是原视频加上新拍的部分。",
+   "slots": [
+    {
+     "key": "video",
+     "type": "video",
+     "label": "原视频",
+     "min": 1,
+     "max": 1,
+     "tag": "Video",
+     "hint": "要接着拍的视频，至少 2 秒。从它的结尾往下接"
+    }
+   ],
+   "idea_hint": "例：她推开门走进雨里，镜头跟着她走出去",
+   "aspect_from": "video",
+   "aspect_lock": true,
+   "sound_options": [
+    "generate",
+    "none"
+   ],
+   "extend": true,
+   "seconds_label": "往后接多长",
+   "refine": false,
+   "guide": null
+  },
+  {
+   "id": "dub",
+   "kind": "video",
+   "name": "配音",
+   "blurb": "给视频配上新的声音：环境声、动作声、台词和配乐都对着画面生成。画面原样保留，一帧不改。",
+   "slots": [
+    {
+     "key": "video",
+     "type": "video",
+     "label": "视频",
+     "min": 1,
+     "max": 1,
+     "tag": "Video",
+     "hint": "要配音的视频，原来有声音也行，会换成新的。最长 22 秒"
+    }
+   ],
+   "idea_hint": "例：雨声和远处的车流声，她轻声说“我们走吧”，最后进来一段钢琴",
+   "aspect_from": "video",
+   "aspect_lock": true,
+   "sound_options": [
+    "generate"
+   ],
+   "dub": true,
+   "whole_video": true,
+   "fixed_size": true,
+   "refine": false,
+   "guide": null
+  },
+  {
+   "id": "control",
+   "kind": "video",
+   "name": "结构控制",
+   "blurb": "照着一段视频的轮廓、构图和动作拍一条新的：人物、场景和画风都可以换，结构跟原视频一致。",
+   "slots": [
+    {
+     "key": "video",
+     "type": "video",
+     "label": "结构视频",
+     "min": 1,
+     "max": 1,
+     "tag": "Video",
+     "hint": "提供构图和动作的视频。也可以直接放深度图或骨架视频"
+    },
+    {
+     "key": "refs",
+     "type": "image",
+     "label": "参考图",
+     "min": 0,
+     "max": 3,
+     "tag": "Picture",
+     "hint": "可选。人物、场景或想要的画风"
+    }
+   ],
+   "idea_hint": "例：换成水彩动画风格，主角是一只穿雨衣的狐狸，场景改成森林小路",
+   "aspect_from": "video",
+   "guide_video": true,
+   "control": true,
+   "refine": false,
+   "guide": null
+  }
+ ],
+ "ideogram_guides": {
+  "image": {
+   "intro": "用 Ideogram 4.6 出图：写几句自然的英文句子就行，不用 MiniMax 的格式和 <Picture N> 标签。它最擅长把字写对：要出现的文字用引号写原文，再说放在哪、什么字体和材质。参考图按顺序叫 the first image、the second image。",
+   "skeleton": "A minimalist poster on textured off-white paper. Bold black grotesque headline reading \"[标题原文]\"\nacross the top, a small subhead \"[副标题]\" below it, [画面主体] in the center, [光线和色调].",
+   "tips": [
+    "画面里要出现的文字，用引号写原文（中文也可以），再说位置、字重和材质，比如“金色烫印的衬线字”。",
+    "只写想要的内容，不要写“不要……”：这个模型没有负面提示词。",
+    "带参考图时说清楚从哪张图拿什么：the woman from the first image wearing the jacket from the second image。"
+   ]
+  },
+  "imgedit": {
+   "intro": "用 Ideogram 4.6 改图：一两句英文说清楚改什么、哪些保持不变。画幅选「跟随素材」时，没改到的像素会原样贴回去（snapback），背景一点都不会变；选了别的画幅或放了参考图，就整张重画。",
+   "skeleton": "Change [要改的东西] to [改成什么，颜色材质形状], keeping [脸、发型、姿势、光线和背景] unchanged.",
+   "tips": [
+    "一次只改一两处，改动越集中，贴回去的原图像素越多。",
+    "要替换的文字用引号写新的原文，比如 change the sign to read \"OPEN\"。",
+    "要换背景或整体换光线时，画幅随便选一个固定比例，就不会锁住原背景。"
+   ]
+  }
+ },
+ "control_modes": {
+  "canny": "轮廓（自动提取）",
+  "raw": "原样使用"
+ },
+ "sound_label": {
+  "generate": "生成声音",
+  "none": "静音",
+  "keep": "保留原声"
+ },
+ "video_aspects": [
+  "9:16",
+  "16:9",
+  "1:1",
+  "3:4",
+  "4:3",
+  "21:9"
+ ],
+ "image_aspects": [
+  "9:16",
+  "2:3",
+  "3:4",
+  "4:5",
+  "1:1",
+  "5:4",
+  "4:3",
+  "3:2",
+  "16:9",
+  "21:9"
+ ],
+ "aspects": {
+  "9:16": [
+   9,
+   16
+  ],
+  "16:9": [
+   16,
+   9
+  ],
+  "1:1": [
+   1,
+   1
+  ],
+  "3:4": [
+   3,
+   4
+  ],
+  "4:3": [
+   4,
+   3
+  ],
+  "21:9": [
+   21,
+   9
+  ],
+  "2:3": [
+   2,
+   3
+  ],
+  "3:2": [
+   3,
+   2
+  ],
+  "4:5": [
+   4,
+   5
+  ],
+  "5:4": [
+   5,
+   4
+  ]
+ },
+ "mp": {
+  "video": {
+   "draft": 0.4,
+   "standard": 0.59,
+   "fine": 0.92
+  },
+  "image": {
+   "draft": 1.0,
+   "standard": 2.0,
+   "fine": 4.0
+  },
+  "h3_image": {
+   "draft": 4.0,
+   "standard": 8.0,
+   "fine": 16.0
+  },
+  "ideogram": {
+   "draft": 1.0,
+   "standard": 2.0,
+   "fine": 4.0
+  },
+  "remake": {
+   "draft": 0.38,
+   "standard": 0.57,
+   "fine": 0.92
+  }
+ }
+}

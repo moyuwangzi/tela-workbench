@@ -1,6 +1,17 @@
+# data of this install (never in git)
 var/
 outputs/
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
 local.env
+# build output
+bin/
+dist/
+frontend/node_modules/
+# the built page (make frontend); only its placeholder is kept so go:embed always finds the folder
+internal/webui/dist/*
+!internal/webui/dist/.gitkeep
+# user workflow files
+*.workflow.json
+.ipynb_checkpoints/
+
+# 本地开发计划，不进仓库
+PLAN.md

@@ -1,0 +1,36 @@
+# Push a tag like v1.0.0: test, build the Linux and Windows packages and publish them as a GitHub release.
+name: release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # git describe gives the version from the tag
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: ffmpeg (for the media tests)
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - run: make frontend
+      - run: make frontend-test
+      - run: make test
+        env:
+          TEST_FFMPEG_DIR: /usr/bin
+      - run: make release VERSION="$GITHUB_REF_NAME" # the tag itself: git describe skips lightweight tags, and in-app updates compare it
+      - name: publish
+        run: gh release create "$GITHUB_REF_NAME" dist/*.tar.gz dist/*.zip dist/SHA256SUMS --title "$GITHUB_REF_NAME" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
