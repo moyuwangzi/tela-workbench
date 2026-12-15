@@ -1,5 +1,5 @@
 // 设置：the render engine (tela serve) and the AI that writes prompts.
-import { api, h, clear, toast, busy, store, xIcon } from "./core.js";
+import { api, h, clear, toast, busy, store, xIcon, uploadSettings } from "./core.js";
 import { t, tr, trDeep } from "./i18n.js";
 
 // explanations stay one click away instead of filling the page
@@ -22,7 +22,19 @@ export function mount(root) {
       t("这台机器的路径和设置写在 "), h("code", "local.env"), t("，可以照着 "), h("code", "local.env.example"), t(" 改。"))))
     .catch(() => {});
   const dlPanel = h("section.panel");
-  root.append(h("div.page.settings", h("div.page-head", h("h1", t("设置"))), enginePanel, dlPanel, llmPanel, accessPanel));
+  // 上传方式: one request per file (default), or 5 MB pieces for proxies that refuse big requests (413)
+  const chunked = h("input", { type: "checkbox", role: "switch", checked: uploadSettings.chunked,
+    onchange: () => {
+      uploadSettings.chunked = chunked.checked;
+      toast(chunked.checked ? t("已打开分块上传") : t("已改回默认的整个文件上传"));
+    } });
+  const uploadPanel = h("section.panel",
+    h("h2", t("上传方式")),
+    h("label.switch", chunked, h("span.switch-track", { "aria-hidden": "true" }), h("span", t("分块上传"))),
+    h("p.hint", { style: { margin: 0 } },
+      t("默认关闭：每个文件一次传完。经 JupyterHub 之类的代理访问时，网关可能拒绝太大的请求（报 413，比如导入短片、上传大视频），"),
+      t("打开后超过 5 MB 的文件会分成 5 MB 一块依次上传，到服务器再拼起来。这个设置只对这个浏览器有效。")));
+  root.append(h("div.page.settings", h("div.page-head", h("h1", t("设置"))), enginePanel, dlPanel, llmPanel, accessPanel, uploadPanel));
   queueMicrotask(drawDownloads);   // after the lets below are set
 
   // ------------------------------------------------------------ 下载模型

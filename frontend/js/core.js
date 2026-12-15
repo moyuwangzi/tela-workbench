@@ -33,10 +33,16 @@ export async function runTask(start, onTick) {
   }
 }
 
-// Files over CHUNK go up in pieces: a proxy in front (e.g. a JupyterHub site's gateway) may answer 413 to
-// any single request above a few MB. Each piece is PUT in order (and retried), then the real endpoint is
-// called with the pieces' id instead of the file.
+// 「分块上传」 (Settings › 上传方式, kept in this browser): files over CHUNK go up in pieces, because a proxy
+// in front (e.g. a JupyterHub site's gateway) may answer 413 to any single request above a few MB. Each piece
+// is PUT in order (and retried), then the real endpoint is called with the pieces' id instead of the file.
+// Off (the default), every file goes up in one request.
 const CHUNK = 5 * 1024 * 1024;
+const CHUNKED_KEY = "tela.chunkedUpload";
+export const uploadSettings = {
+  get chunked() { return localStorage.getItem(CHUNKED_KEY) === "1"; },
+  set chunked(on) { localStorage.setItem(CHUNKED_KEY, on ? "1" : "0"); },
+};
 
 function xhrSend(method, url, body, onProgress) {
   return new Promise((resolve, reject) => {
@@ -48,7 +54,8 @@ function xhrSend(method, url, body, onProgress) {
       try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
       else {
-        const err = new Error(tr(data.detail) || (xhr.status === 413 ? t("文件太大，被网关拒绝（413）")
+        const err = new Error(tr(data.detail) || (xhr.status === 413
+          ? t("文件太大，被网关拒绝（413）。到「设置 › 上传方式」打开「分块上传」再试。")
           : t("上传失败（{status}）", { status: xhr.status })));
         err.status = xhr.status;
         reject(err);
@@ -61,7 +68,7 @@ function xhrSend(method, url, body, onProgress) {
 
 export async function upload(file, onProgress, url = "api/upload") {
   const fd = new FormData();
-  if (file.size <= CHUNK) {
+  if (!uploadSettings.chunked || file.size <= CHUNK) {
     fd.append("file", file);
     return xhrSend("POST", url, fd, (loaded, total) => onProgress && onProgress(loaded / total));
   }
