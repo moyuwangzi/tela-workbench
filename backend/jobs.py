@@ -312,6 +312,12 @@ def _follow_up(job: dict[str, Any]) -> None:
 
 
 async def _upscale(job: dict[str, Any]) -> None:
+    job["stage"] = "停掉引擎，腾出内存"
+    await engine.stop_for_upscale()
+    await _upscale_run(job)
+
+
+async def _upscale_run(job: dict[str, Any]) -> None:
     p = job["params"]
     src = recipes.resolve(p["upscale_src"])
     ext = "png" if job["kind"] == "image" else "mp4"
@@ -353,10 +359,6 @@ async def _upscale(job: dict[str, Any]) -> None:
 async def _tela_upscale(job: dict[str, Any], alias: str, name: str, src: Path, out: Path) -> None:
     """tela's native upscalers (SeedVR2 / RelayVSR) through the Apptainer wrapper; keeps fps and audio."""
     job["stage"] = f"放大中（{media.upscaler_info(name)['label']}）"
-    try:  # the upscaler runs as its own process on the same GPU: let tela serve drop its weights first
-        await tela_client.free_vram()
-    except Exception:  # noqa: BLE001 - engine not running is fine
-        pass
     proc = await asyncio.create_subprocess_exec(
         *config.pinned([str(config.TELA_WRAPPER), "render", "-i", str(src), "--upscaler", alias, "-o", str(out)]),
         stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT, env=config.child_env())
@@ -544,7 +546,9 @@ async def _finish(job: dict[str, Any]) -> None:
 # ------------------------------------------------------------------ picking the next job
 # Going from one slot to another whose LoRAs differ restarts tela (≈20 s with a warm disk cache, ≈1.5 min
 # cold), and a checkpoint swap reloads weights. So when slots are mixed in the queue, the next job is
-# the oldest one the loaded engine serves as it is. Order still holds where it matters:
+# the oldest one the loaded engine serves as it is. Upscales stop the engine (memory), so while it runs they
+# wait for the renders it serves, and once it is stopped the remaining upscales go before anything that would
+# start it again: like jobs run back to back. Order still holds where it matters:
 #   - the oldest job goes first once it has been passed over MAX_BYPASS times
 #   - shots of one director project keep their order (「接上一镜」 needs the previous shot first)
 #   - a job that reads the output of a job still waiting never moves ahead of it
@@ -552,10 +556,14 @@ MAX_BYPASS = 3
 BYPASSED_STAGE = "排队中 · 先跑同一套模型的任务"
 
 
-def _switch_cost(job: dict[str, Any], loaded: dict[str, Any], engine_cfg: dict[str, Any]) -> int:
-    """0 = the loaded engine serves it as is, 1 = the request swaps the checkpoint, 2 = engine restart."""
-    if job["kind"] == "film" or job["params"].get("upscale_src"):
+def _switch_cost(job: dict[str, Any], loaded: dict[str, Any], engine_cfg: dict[str, Any], up: bool = True) -> int:
+    """0 = runs as things are, 1 = the request swaps the checkpoint, 2 = the engine has to stop or (re)start."""
+    if job["kind"] == "film":
         return 0  # no diffusion engine involved
+    if job["params"].get("upscale_src"):
+        return 2 if up else 0  # an upscale stops a running engine first
+    if not up:
+        return 2  # a render starts the engine anyway
     try:
         want = engine.pair_of(engine.slot_for(job["recipe"], job["params"]), engine_cfg)
     except Exception:  # noqa: BLE001 - unknown recipe or slot: let it run in order and fail there
@@ -572,8 +580,8 @@ def _pick() -> dict[str, Any] | None:
     head = queued[0]
     if len(queued) == 1 or head.get("bypassed", 0) >= MAX_BYPASS:
         return head
-    loaded, engine_cfg = config.loaded_engine(), config.load_engine()
-    best, best_cost = head, _switch_cost(head, loaded, engine_cfg)
+    loaded, engine_cfg, up = config.loaded_engine(), config.load_engine(), engine.is_running()
+    best, best_cost = head, _switch_cost(head, loaded, engine_cfg, up)
     older_projects: set[str] = set()
     older_ids: list[str] = []
     for j in queued:
@@ -584,7 +592,7 @@ def _pick() -> dict[str, Any] | None:
         older_ids.append(j["id"])
         if j is head or blocked or best_cost == 0:
             continue
-        cost = _switch_cost(j, loaded, engine_cfg)
+        cost = _switch_cost(j, loaded, engine_cfg, up)
         if cost < best_cost:
             best, best_cost = j, cost
     if best is not head:

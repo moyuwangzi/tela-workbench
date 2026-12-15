@@ -278,6 +278,30 @@ def _script(action: str, slot: str | None = None, pair: dict[str, Any] | None = 
     return (p.stdout + p.stderr).strip().splitlines()[-1] if (p.stdout or p.stderr) else ""
 
 
+def is_running() -> bool:
+    """Is tela serve's process alive (cheap, no request)? Read from the pid file scripts/tela_serve.sh writes."""
+    try:
+        os.kill(int((config.VAR / "tela_serve.pid").read_text().strip()), 0)
+        return True
+    except (OSError, ValueError):
+        return False
+
+
+async def stop_for_upscale() -> bool:
+    """Before an upscale (its own process): stop tela serve completely so its host memory goes back too.
+    「释放显存」 is not enough: it moves the weights from the GPU into host RAM, and serve + upscaler together
+    went past the session's memory limit (Condor holds the Jupyter job and every process goes). The next
+    render starts the engine again. Returns whether it was running."""
+    if not is_running():
+        return False
+    _state["action"], _state["message"] = "stop", "放大前停掉引擎，腾出内存"
+    try:
+        await asyncio.to_thread(_script, "stop")
+    finally:
+        _state["action"], _state["message"] = None, ""
+    return True
+
+
 async def control(action: str) -> dict[str, Any]:
     if action == "free":
         await tela_client.free_vram()
