@@ -273,8 +273,17 @@ def tela_params(meta: dict[str, Any]) -> dict[str, Any]:
 
 
 def copy_audio(video_no_audio: Path, audio_src: Path, out: Path) -> Path:
-    ffmpeg("-i", str(video_no_audio), "-i", str(audio_src), "-map", "0:v:0", "-map", "1:a:0?",
-           "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-shortest", str(out))
+    """Put audio_src's sound under a video. The picture decides the length: every frame is copied as it is, and
+    the sound is padded with silence or cut to the video's duration. (Not `-shortest`: H3's sound often ends a
+    hair before the picture, and some ffmpeg builds then end the video a few frames before the sound does.)"""
+    if not probe(audio_src).get("has_audio"):
+        ffmpeg("-i", str(video_no_audio), "-map", "0:v:0", "-c:v", "copy", str(out))
+        return out
+    frames = frame_count(video_no_audio)
+    dur = frames / FPS if frames else float(probe(video_no_audio).get("duration") or 0)
+    ffmpeg("-i", str(video_no_audio), "-i", str(audio_src), "-map", "0:v:0", "-map", "1:a:0",
+           "-c:v", "copy", "-af", f"apad=whole_dur={dur:.6f},atrim=end={dur:.6f}",
+           "-c:a", "aac", "-b:a", "192k", str(out))
     return out
 
 
