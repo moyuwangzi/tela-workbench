@@ -33,22 +33,57 @@ export async function runTask(start, onTick) {
   }
 }
 
-export function upload(file, onProgress, url = "api/upload") {
+// Files over CHUNK go up in pieces: a proxy in front (e.g. a JupyterHub site's gateway) may answer 413 to
+// any single request above a few MB. Each piece is PUT in order (and retried), then the real endpoint is
+// called with the pieces' id instead of the file.
+const CHUNK = 5 * 1024 * 1024;
+
+function xhrSend(method, url, body, onProgress) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open("POST", url);
-    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress && onProgress(e.loaded / e.total);
+    xhr.open(method, url);
+    xhr.upload.onprogress = (e) => e.lengthComputable && onProgress && onProgress(e.loaded, e.total);
     xhr.onload = () => {
       let data = {};
       try { data = JSON.parse(xhr.responseText); } catch { /* not JSON */ }
       if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-      else reject(new Error(tr(data.detail) || t("上传失败（{status}）", { status: xhr.status })));
+      else {
+        const err = new Error(tr(data.detail) || (xhr.status === 413 ? t("文件太大，被网关拒绝（413）")
+          : t("上传失败（{status}）", { status: xhr.status })));
+        err.status = xhr.status;
+        reject(err);
+      }
     };
-    xhr.onerror = () => reject(new Error(t("上传中断，检查网络后再试")));
-    const fd = new FormData();
-    fd.append("file", file);
-    xhr.send(fd);
+    xhr.onerror = () => reject(Object.assign(new Error(t("上传中断，检查网络后再试")), { status: 0 }));
+    xhr.send(body);
   });
+}
+
+export async function upload(file, onProgress, url = "api/upload") {
+  const fd = new FormData();
+  if (file.size <= CHUNK) {
+    fd.append("file", file);
+    return xhrSend("POST", url, fd, (loaded, total) => onProgress && onProgress(loaded / total));
+  }
+  const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, "0")).join("");
+  for (let offset = 0; offset < file.size; offset += CHUNK) {
+    const piece = file.slice(offset, offset + CHUNK);
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await xhrSend("PUT", `api/chunks/${id}?offset=${offset}`, piece,
+          (loaded) => onProgress && onProgress(Math.min(0.999, (offset + loaded) / file.size)));
+        break;
+      } catch (e) {
+        // a dropped connection or a busy gateway: try the same piece again (the server replaces it)
+        if (attempt >= 3 || (e.status >= 400 && e.status < 500 && e.status !== 408 && e.status !== 429)) throw e;
+        await sleep(1000 * attempt);
+      }
+    }
+  }
+  onProgress && onProgress(1);
+  fd.append("chunks", id);
+  fd.append("filename", file.name);
+  return xhrSend("POST", url, fd);
 }
 
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

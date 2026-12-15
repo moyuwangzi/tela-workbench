@@ -12,11 +12,13 @@ import hashlib
 import json
 import os
 import re
+import time
 import uuid
 from contextlib import asynccontextmanager
+from pathlib import Path
 from typing import Any, Literal
 
-from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
@@ -172,9 +174,79 @@ async def engine_control(req: EngineReq) -> dict[str, Any]:
 
 
 # ---------------------------------------------------------------- uploads
+# Large files come in pieces: a proxy in front (e.g. a JupyterHub site's gateway) may refuse any single
+# request above a few MB with 413, before it reaches this server. The browser PUTs each piece to
+# /api/chunks/<id>?offset=<n> in order, then calls the real endpoint with chunks=<id> instead of a file.
+CHUNKS = config.VAR / "tmp"
+CHUNK_ID = re.compile(r"^[0-9a-f]{16,32}$")
+CHUNK_MAX_TOTAL = 40 << 30
+CHUNK_MAX_PIECE = 16 << 20
+
+
+def _chunk_path(cid: str) -> Path:
+    if not CHUNK_ID.match(cid or ""):
+        raise HTTPException(400, "上传编号无效")
+    return CHUNKS / f"chunk-{cid}.part"
+
+
+@app.put("/api/chunks/{cid}")
+async def upload_chunk(cid: str, offset: int, request: Request) -> dict[str, int]:
+    path = _chunk_path(cid)
+    CHUNKS.mkdir(parents=True, exist_ok=True)
+    if offset == 0:   # a new upload: drop pieces of uploads abandoned more than a day ago
+        for old in CHUNKS.glob("chunk-*.part"):
+            if time.time() - old.stat().st_mtime > 86400:
+                old.unlink(missing_ok=True)
+    have = path.stat().st_size if path.exists() else 0
+    if offset > have or offset < 0:
+        raise HTTPException(409, f"上传顺序乱了（服务器已有 {have} 字节）")
+    body = await request.body()
+    if len(body) > CHUNK_MAX_PIECE or offset + len(body) > CHUNK_MAX_TOTAL:
+        raise HTTPException(400, "文件太大")
+    with path.open("r+b" if path.exists() else "wb") as f:
+        f.truncate(offset)   # a piece sent again (its answer got lost) replaces what came before
+        f.seek(offset)
+        f.write(body)
+    return {"size": offset + len(body)}
+
+
+async def _incoming(file: UploadFile | None, chunks: str | None) -> tuple[Path | None, str]:
+    """The assembled file of a piecewise upload (or None for an ordinary one) and the original name."""
+    if chunks:
+        path = _chunk_path(chunks)
+        if not path.is_file():
+            raise HTTPException(400, "上传没有完成，请重新选择文件")
+        return path, ""
+    if file is None:
+        raise HTTPException(400, "没有收到文件")
+    return None, file.filename or ""
+
+
+async def _read_upload(file: UploadFile | None, part: Path | None):
+    """The upload's bytes in 1 MB blocks, from the request or from the assembled pieces."""
+    if part is None:
+        while chunk := await file.read(1 << 20):
+            yield chunk
+        return
+    with part.open("rb") as f:
+        while chunk := f.read(1 << 20):
+            yield chunk
+
+
 @app.post("/api/upload")
-async def upload(file: UploadFile = File(...)) -> dict[str, Any]:
-    ext = os.path.splitext(file.filename or "")[1].lower()
+async def upload(file: UploadFile | None = File(None), chunks: str | None = Form(None),
+                 filename: str = Form("")) -> dict[str, Any]:
+    part, original = await _incoming(file, chunks)
+    original = original or filename
+    try:
+        return await _store_upload(file, part, original)
+    finally:
+        if part:
+            part.unlink(missing_ok=True)
+
+
+async def _store_upload(file: UploadFile | None, part: Path | None, original: str) -> dict[str, Any]:
+    ext = os.path.splitext(original)[1].lower()
     ext = ".jpg" if ext == ".jpeg" else ext
     kind = media.kind_of(config.UPLOADS / f"x{ext}")
     if kind is None:
@@ -184,7 +256,7 @@ async def upload(file: UploadFile = File(...)) -> dict[str, Any]:
     h, size = hashlib.sha256(), 0
     try:
         with tmp.open("wb") as f:
-            while chunk := await file.read(1 << 20):
+            async for chunk in _read_upload(file, part):
                 size += len(chunk)
                 if size > limit:
                     raise HTTPException(400, f"文件超过 {LIMITS_MB[kind]} MB")
@@ -205,7 +277,7 @@ async def upload(file: UploadFile = File(...)) -> dict[str, Any]:
             except Exception as exc:  # noqa: BLE001
                 dest.unlink(missing_ok=True)
                 raise HTTPException(400, f"读不了这个文件：{exc}") from exc
-            info["original"] = (file.filename or "")[:120]
+            info["original"] = original[:120]
             meta = await media.run(media.tela_meta, dest)   # rendered by tela: its settings ride along
             info["tela"] = media.tela_params(meta) if meta else None
             if kind == "video":
@@ -535,8 +607,14 @@ def project_export(pid: str, all: int = 1) -> StreamingResponse:  # noqa: A002 -
 
 
 @app.post("/api/projects/import")
-async def project_import(file: UploadFile = File(...)) -> dict[str, Any]:
-    """导入短片: a zip made by 导出 becomes a new film (nothing here is overwritten)."""
+async def project_import(file: UploadFile | None = File(None), chunks: str | None = Form(None)) -> dict[str, Any]:
+    """导入短片: a zip made by 导出 becomes a new film (nothing here is overwritten). Big ones arrive in pieces."""
+    part, _ = await _incoming(file, chunks)
+    if part:
+        try:
+            return await asyncio.to_thread(sharing.import_zip, part)
+        finally:
+            part.unlink(missing_ok=True)
     tmp = config.VAR / "tmp" / f"film-{uuid.uuid4().hex[:8]}.zip"
     tmp.parent.mkdir(parents=True, exist_ok=True)
     size = 0

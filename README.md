@@ -49,7 +49,7 @@ scripts/run_ui.sh start                        # 打开 http://127.0.0.1:7860/
 
 第一次打开后：「设置 › 渲染引擎」给每一栏选你有的基模和 LoRA；「设置 › 写提示词的 AI」填一个能看图的模型（本地 llama-server / Ollama，或任意 OpenAI 兼容接口）。没有 LLM 也能用，只是提示词要自己写。引擎不用手动启动，提交任务时会自动起来。
 
-停止和日志：`scripts/run_ui.sh stop|log`、`scripts/tela_serve.sh stop|log|status`。经代理访问（比如 JupyterHub 的 `…/proxy/7860/`）时在 `local.env` 设 `WORKBENCH_PUBLIC_URL`。
+停止和日志：`scripts/run_ui.sh stop|log`、`scripts/tela_serve.sh stop|log|status`。经代理访问（比如 JupyterHub 的 `…/proxy/7860/`）时在 `local.env` 设 `WORKBENCH_PUBLIC_URL`。超过 5 MB 的文件（上传素材、导入短片）会自动分成 5 MB 的小块上传，所以代理或网关限制单个请求大小（报 413）也不影响。
 
 ### 桌面快捷方式（个人电脑）
 

@@ -413,4 +413,9 @@ T = {
 '不勾的话，候选和成片留在「作品」页里。': ('Unticked, the takes and finished films stay on the Works page.', 'Si no lo marcas, las tomas y películas terminadas se quedan en la página Obras.'),
 '删除中…': ('Deleting…', 'Eliminando…'),
 '已删除「{title}」': ('Deleted “{title}”', 'Eliminada «{title}»'),
+'文件太大，被网关拒绝（413）': ('File too large; the gateway refused it (413)', 'Archivo demasiado grande; la pasarela lo rechazó (413)'),
+'上传编号无效': ('Invalid upload id', 'Identificador de subida no válido'),
+'上传顺序乱了（服务器已有 {0} 字节）': ('Upload pieces arrived out of order (the server has {0} bytes)', 'Las partes de la subida llegaron desordenadas (el servidor tiene {0} bytes)'),
+'上传没有完成，请重新选择文件': ("The upload didn't finish; choose the file again", 'La subida no terminó; vuelve a elegir el archivo'),
+'没有收到文件': ('No file received', 'No se recibió ningún archivo'),
 }
