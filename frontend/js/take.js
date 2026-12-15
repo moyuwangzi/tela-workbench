@@ -92,6 +92,15 @@ export function updateTake(el, job, ctx = {}) {
   clear(el, frame, job.status === "running" || job.status === "queued" ? h("div.progress", el._bar) : null, body);
 }
 
+function paintStar(btn, on) {
+  const label = on ? t("取消收藏") : t("收藏");
+  btn.classList.toggle("starred", on);
+  btn.title = label;
+  btn.setAttribute("aria-label", label);
+  btn.setAttribute("aria-pressed", on ? "true" : "false");
+  btn.replaceChildren(glyph(on ? "starred" : "star"));
+}
+
 function actions(job, ctx) {
   const acts = h("div.acts");
   const act = async (fn, okMsg) => {
@@ -132,10 +141,16 @@ function actions(job, ctx) {
   }
   const tail = h("span.acts-tail");
   if (job.status === "done") {
-    tail.append(h("button.btn.small.ghost.icon-btn" + (job.starred ? ".starred" : ""), { type: "button",
-      title: job.starred ? t("取消收藏") : t("收藏"), "aria-label": job.starred ? t("取消收藏") : t("收藏"),
-      "aria-pressed": job.starred ? "true" : "false",
-      onclick: () => act(() => api(`api/jobs/${job.id}/star`, { body: {} })) }, glyph(job.starred ? "starred" : "star")));
+    // the button repaints itself from the server's answer: inside the viewer nothing redraws the card
+    // (and redrawing it would restart a playing video), so waiting for the job list isn't enough
+    const star = h("button.btn.small.ghost.icon-btn", { type: "button",
+      onclick: () => act(async () => {
+        const res = await api(`api/jobs/${job.id}/star`, { body: {} });
+        job.starred = !!res.starred;
+        paintStar(star, job.starred);
+      }) });
+    paintStar(star, !!job.starred);
+    tail.append(star);
     tail.append(h("a.btn.small.ghost.icon-btn", { href: job.url, download: `${job.id}.${job.kind === "image" ? "png" : "mp4"}`,
       title: t("下载"), "aria-label": t("下载") }, ICON.download()));
   }
