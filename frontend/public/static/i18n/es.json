@@ -1220,13 +1220,11 @@
 "就是主目录": "es la carpeta principal",
 "模型文件夹": "Carpetas de modelos",
 "主目录": "Carpeta principal",
-"下载的模型都放在这里。要换位置，在 local.env 里写 ": "Los modelos descargados van aquí. Para cambiarla, escribe ",
 "，再重启工作台。": " en local.env y reinicia el banco de trabajo.",
 "ComfyUI 的模型": "Modelos de ComfyUI",
 "ComfyUI 的文件夹，比如 /home/me/ComfyUI 或 D:\\ComfyUI_windows_portable": "La carpeta de ComfyUI, p. ej. /home/me/ComfyUI o D:\\ComfyUI_windows_portable",
 "使用这个文件夹": "Usar esta carpeta",
 "恢复默认": "Volver a lo predeterminado",
-"填 ComfyUI 的文件夹或它的 models 文件夹都行。这里的模型只读：不会移动、改动或删除里面的文件，两边共用一份；同名的文件用主目录里的。": "Sirve la carpeta de ComfyUI o su carpeta models. Estos modelos solo se leen: no se mueve, cambia ni borra nada y ambos programas comparten una copia; si un nombre está en las dos, se usa el de la carpeta principal.",
 "引擎正在运行：新文件夹里的基模和 LoRA 现在就能在上面选；里面的文本编码器和 VAE 要等引擎下次启动才会用到。": "El motor está en marcha: los modelos base y LoRA de la nueva carpeta ya se pueden elegir arriba; sus codificadores de texto y VAE se usarán a partir del próximo arranque del motor.",
 "在找：{0}": "Buscando en: {0}",
 "在找：{0} 和 ComfyUI 的 {1}": "Buscando en: {0} y en la de ComfyUI {1}",
@@ -1242,5 +1240,11 @@
 "等任务做完、在「渲染引擎」里停止引擎，再在终端里运行这条命令；装好后点「检查更新」，下一个任务就用新版本：": "Espera a que terminen las tareas, detén el motor en «Motor de render» y ejecuta este comando en una terminal; cuando esté instalado, pulsa «Buscar actualizaciones» y la siguiente tarea usará la versión nueva:",
 "装了出图模型 {0}，但出图栏还没选：改图用不了": "El modelo de imagen {0} está instalado pero la ranura de imagen está vacía: la edición de imágenes no funciona",
 "出图栏还没选：改图用不了": "La ranura de imagen está vacía: la edición de imágenes no funciona",
-"原生高清出图、改图（MiniMax-H3-Image）": "Imágenes nativas en alta resolución y edición de imágenes (MiniMax-H3-Image)"
+"原生高清出图、改图（MiniMax-H3-Image）": "Imágenes nativas en alta resolución y edición de imágenes (MiniMax-H3-Image)",
+"下载到": "Descargar en",
+"tela 的模型文件夹": "Carpeta de modelos de tela",
+"ComfyUI 的模型文件夹": "Carpeta de modelos de ComfyUI",
+"新下载的模型默认放在这里。要换位置，在 local.env 里写 ": "Las descargas nuevas van aquí por defecto. Para cambiarla, escribe ",
+"填 ComfyUI 的文件夹或它的 models 文件夹都行。两边的模型一起用，同名的文件用主目录里的；工作台不会移动、改动或删除这里已有的文件。新下载的模型放哪个文件夹，在下面的「下载模型」里选。": "Sirve la carpeta de ComfyUI o su carpeta models. Se usan los modelos de las dos carpetas y, si un nombre está en ambas, gana el de la carpeta principal; el banco de trabajo nunca mueve, cambia ni borra los archivos que ya hay. Dónde van las descargas nuevas se elige abajo en «Descargar modelos».",
+"还没有 ComfyUI 的模型文件夹：先在「模型文件夹」里选它": "Todavía no hay carpeta de modelos de ComfyUI: elígela primero en «Carpetas de modelos»"
 }

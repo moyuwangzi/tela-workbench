@@ -3,12 +3,13 @@
 import { onBeforeUnmount, ref } from "vue";
 import BusyButton from "../BusyButton.vue";
 import More from "./More.vue";
+import Seg from "../Seg.vue";
 import { api, errText } from "../../lib/api";
 import { t, tr } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 
 interface Download { id: string; url: string; folder?: string; name?: string; status: string; bytes: number; total?: number; rate?: number; error?: string }
-interface Downloads { root: string; folders: Record<string, string>; items: Download[]; hf_token: boolean; civitai_token: boolean }
+interface Downloads { root: string; main: string; comfy: string; to_comfy: boolean; folders: Record<string, string>; items: Download[]; hf_token: boolean; civitai_token: boolean }
 
 const d = ref<Downloads | null>(null);
 const url = ref("");
@@ -29,6 +30,15 @@ async function start() {
   url.value = "";
   load();
 }
+// 下载到: the main model folder or the ComfyUI one (same layout, only the root changes)
+async function setTarget(to: "main" | "comfy") {
+  try {
+    const items = d.value?.items || [];
+    d.value = { ...(await api<Downloads>("api/downloads/target", { body: { to } })), items };
+  } catch (e) { toast(errText(e), true); }
+}
+window.addEventListener("models-changed", load); // a ComfyUI folder chosen or dropped above
+onBeforeUnmount(() => window.removeEventListener("models-changed", load));
 async function remove(x: Download) {
   try { await api(`api/downloads/${x.id}`, { method: "DELETE" }); load(); } catch (e) { toast(errText(e), true); }
 }
@@ -50,6 +60,11 @@ load();
     <template v-if="d">
       <h2>{{ t("下载模型") }}</h2>
       <p class="hint" style="margin: 0">{{ t("引擎不会自己下载模型。贴一个链接，工作台把文件下到模型目录 {dir} 里对应的文件夹，下完在上面的「模型搭配」里就能选。", { dir: d.root }) }}</p>
+      <div v-if="d.comfy" class="dl-target">
+        <span class="label">{{ t("下载到") }}</span>
+        <Seg :model-value="d.to_comfy ? 'comfy' : 'main'" :label="t('下载到')"
+          :options="[['main', t('tela 的模型文件夹')], ['comfy', t('ComfyUI 的模型文件夹')]]" @update:model-value="setTarget" />
+      </div>
       <form class="dl-form" @submit.prevent="goBtn?.click()">
         <input v-model="url" type="url" :placeholder="t('粘贴 Hugging Face 或 Civitai 链接，或 hf://作者/仓库/文件')" :aria-label="t('模型链接')" style="flex: 1 1 320px" />
         <select v-model="folder" :aria-label="t('放到哪个文件夹')">

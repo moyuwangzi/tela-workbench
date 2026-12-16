@@ -87,6 +87,8 @@ func New(cfg *config.Config, db *store.DB, runner Runner) *Server {
 	set := settings.Store{DB: db}
 	cfg.ComfySetting = set.ComfyDirFunc()
 	rules := engine.Rules{Models: cfg.ModelDirs(), Settings: set}
+	dl := &downloads.Service{Models: cfg.Models, Comfy: rules.Models.Comfy, ToComfy: set.DownloadToComfy,
+		HFToken: cfg.HFToken, CivitaiToken: cfg.CivitaiToken}
 	roots := refs.Roots{Uploads: cfg.Uploads, Outputs: cfg.Outputs, Derived: cfg.Derived}
 	planner := recipes.Planner{Rules: rules, Media: tools, Refs: roots}
 	var kick func()
@@ -103,10 +105,10 @@ func New(cfg *config.Config, db *store.DB, runner Runner) *Server {
 	films := director.Service{DB: db, Refs: roots}
 	jobsSvc := &jobs.Service{DB: db, Media: tools, Planner: planner, Outputs: cfg.Outputs, Derived: cfg.Derived, Kick: kick}
 	return &Server{
-		Checkup: &checkup.Checker{Cfg: cfg, Rules: rules, Tools: tools, LLMStatus: ai.Status},
+		Checkup: &checkup.Checker{Cfg: cfg, Rules: rules, Tools: tools, LLMStatus: ai.Status, DownloadDir: dl.Root},
 		Sharing: &sharing.Service{DB: db, Refs: roots, Tmp: cfg.Tmp, Director: films, Uploads: up, Jobs: jobsSvc},
 		LLM:     ai, Tasks: NewTasks(ctx), stop: stop,
-		Downloads: &downloads.Service{Models: cfg.Models, HFToken: cfg.HFToken, CivitaiToken: cfg.CivitaiToken},
+		Downloads: dl,
 		Prompts:   &prompts.Writer{LLM: ai, Planner: planner, Guides: cfg.Guides, Derived: cfg.Derived, Library: db.GetLibrary},
 		Cfg:       cfg, DB: db, Media: tools, Rules: rules, Settings: set,
 		Planner:  planner,

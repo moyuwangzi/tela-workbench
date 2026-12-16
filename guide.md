@@ -25,7 +25,7 @@
 | 1 | 仓库克隆到哪个目录？ | `~/tela-workbench` |
 | 2 | tela 已经装了吗？没装的话装到哪？ | 装到 `~/.local`（程序在 `~/.local/bin/tela`） |
 | 3 | 构建要用 Go 和 Node.js：机器上已经有了吗？没有的话装到哪？ | 装在用户目录：`~/.local/go`、`~/.local/node` |
-| 4 | 模型放在哪？已经有 ComfyUI 的 `models/` 吗？ | 新下载的放 `~/.tela/models`；已有 ComfyUI 的模型就直接读它的 `models/`（只读，不用移动） |
+| 4 | 模型放在哪？已经有 ComfyUI 的 `models/` 吗？ | 新下载的放 `~/.tela/models`；已有 ComfyUI 的模型就直接用它的 `models/`（不用移动） |
 | 5 | 要下载哪些模型？（把第 4 节的菜单和大小给用户看，可以一个都不下） | 只下「基础 + FL2VA」，约 53 GB |
 | 6 | 模型目录所在磁盘有多少空间？（agent 可以自己用 `df -h` 查，再请用户确认） | — |
 | 7 | 有没有给 AI 写提示词用的多模态 LLM（OpenAI 兼容接口，本地或云端）？ | 没有也能用，只是提示词要自己写 |
@@ -125,7 +125,7 @@ bin/workbench fetch-guides         # MiniMax 官方提示词指南，下到 var/
 ```bash
 TELA_BIN=<tela 路径>                  # 不在 PATH 里时
 TELA_MODELS=<模型目录>                # 新下载的模型放这里；不写就是 ~/.tela/models
-COMFYUI_MODELS=<ComfyUI 的 models 目录>  # 已有 ComfyUI 的模型时（只读）；在 ~/ComfyUI/models 的话不用写
+COMFYUI_MODELS=<ComfyUI 的 models 目录>  # 已有 ComfyUI 的模型时；在 ~/ComfyUI/models 的话不用写
 TELA_CPUS=0-7  WORKBENCH_CPUS=0-7      # 有限制时
 WORKBENCH_PUBLIC_URL=https://…/proxy/7860/   # 经代理访问时，末尾的 / 不能少
 LLAMA_URL=http://127.0.0.1:8080/v1     # 本地 LLM 的地址（可选）
@@ -196,7 +196,7 @@ hf download Comfy-Org/SeedVR2 diffusion_models/seedvr2_3b_int8_convrot.safetenso
 - 大文件放后台下，下完核对大小。`hf` 会用 `.cache` 断点续传。
 - `hf download --local-dir` 会保留仓库里的子目录，所以上面的命令都把文件落在了正确的文件夹里（F、H 组要挪一下）。基模、LoRA、ControlNet 放在子文件夹里也找得到，Ideogram 的文本编码器和 VAE 也会自动找到；潜空间放大和放大模型必须放在各自文件夹的顶层。
 - 用户已有其他 H3 合并模型（比如 10Eros）时，放进 `diffusion_models/` 就行，不用再下 B / C 的基模。
-- 用户已有 ComfyUI 的模型时不用重下、也不用移动：在 `local.env` 写 `COMFYUI_MODELS`，或让用户在网页「设置 › 模型文件夹」里选 ComfyUI 的文件夹。工作台和 tela 都只读那里，同名文件优先用 `TELA_MODELS` 里的。
+- 用户已有 ComfyUI 的模型时不用重下、也不用移动：在 `local.env` 写 `COMFYUI_MODELS`，或让用户在网页「设置 › 模型文件夹」里选 ComfyUI 的文件夹。工作台和 tela 会一起用两边的模型，同名文件优先用 `TELA_MODELS` 里的；不会改动那里已有的文件。用户想让新下载的模型也放进 ComfyUI，在「设置 › 下载模型」里选「ComfyUI 的模型文件夹」。
 - 下完运行 `tela doctor`，确认模型被识别。
 
 ---

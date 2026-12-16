@@ -57,8 +57,8 @@ type Report struct {
 	Checks     []Check        `json:"checks"`
 	Groups     []GroupState   `json:"groups"`
 	Counts     map[string]int `json:"counts"`
-	ModelsDir  string         `json:"models_dir"`
-	ComfyDir   string         `json:"comfy_dir"` // the ComfyUI models folder read too, "" if none
+	ModelsDir  string         `json:"models_dir"` // where downloads go (the main folder, or ComfyUI's if chosen)
+	ComfyDir   string         `json:"comfy_dir"`  // the ComfyUI models folder read too, "" if none
 	ModelsFree int64          `json:"models_free"`
 	Time       float64        `json:"time"`
 	Jobs       []JobState     `json:"jobs"`
@@ -66,9 +66,11 @@ type Report struct {
 
 // Checker runs the checks for one install.
 type Checker struct {
-	Cfg   *config.Config
-	Rules engine.Rules
-	Tools *media.Tools
+	Cfg *config.Config
+	// DownloadDir is the model folder downloads go to (nil = the main one): the free space shown is its
+	DownloadDir func() string
+	Rules       engine.Rules
+	Tools       *media.Tools
 	// LLMStatus is the prompt AI's status (llm.Client.Status): ok, model, base_url, error.
 	LLMStatus func(ctx context.Context) map[string]any
 	// Doctor runs `tela doctor --json` (nil = RunDoctor); tests replace it.
@@ -112,7 +114,11 @@ func (c *Checker) Run(ctx context.Context) (Report, []byte) {
 	}
 	d, raw, derr := doctor(ctx)
 	groups := GroupStates(c.Rules.Models)
-	r := Report{Groups: groups, ModelsDir: c.Cfg.Models, ComfyDir: c.Rules.Models.Comfy(), ModelsFree: freeBytes(c.Cfg.Models),
+	dl := c.Cfg.Models
+	if c.DownloadDir != nil {
+		dl = c.DownloadDir()
+	}
+	r := Report{Groups: groups, ModelsDir: dl, ComfyDir: c.Rules.Models.Comfy(), ModelsFree: freeBytes(dl),
 		Time: float64(time.Now().UnixNano()) / 1e9, Counts: map[string]int{}, Jobs: c.Jobs.States()}
 	r.Checks = []Check{
 		c.gpu(d, derr),

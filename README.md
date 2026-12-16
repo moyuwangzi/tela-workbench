@@ -67,7 +67,7 @@ bin/workbench                    # 启动并打开浏览器；数据放在源码
 可以只下一部分，缺什么就少什么功能。下表前五组在体检页能一键下载，其他的在「设置 › 下载模型」里贴 Hugging Face / Civitai 链接下载，工作台会自动放进对应的子文件夹。
 
 - **新下载的模型**放在 `~/.tela/models`（Windows 是 `C:\Users\<你>\.tela\models`）。想放别处，在 `local.env` 写 `TELA_MODELS=<目录>`。
-- **已经装过 ComfyUI**：不用重下，也不用移动。在「设置 › 模型文件夹」里选 ComfyUI 的文件夹，工作台和 tela 会一起读它的模型，只读、不改动。ComfyUI 在 `~/ComfyUI` 的话会自动找到。
+- **已经装过 ComfyUI**：不用重下，也不用移动。在「设置 › 模型文件夹」里选 ComfyUI 的文件夹，工作台和 tela 会一起用两边的模型，不会改动 ComfyUI 里已有的文件。ComfyUI 在 `~/ComfyUI` 的话会自动找到。选了之后，在「设置 › 下载模型」里还可以让新下载的模型直接放进 ComfyUI 的文件夹。
 - **自己手动下载**时，按表里「文件」一栏的路径放，比如基模放 `diffusion_models/`、LoRA 放 `loras/`（和 ComfyUI 的 `models` 文件夹一样的结构）。
 
 | 功能 | 文件 | 来源（Hugging Face） |
@@ -112,7 +112,7 @@ bin/workbench                    # 启动并打开浏览器；数据放在源码
 
 - **渲染引擎**：FL2VA 栏管文生、图生、首尾帧、续拍、配音；Ref2VA 栏管全能参考、动作迁移和带参考图的镜头；出图栏留空就跟着视频栏走。每栏选基模、加速 LoRA，可以叠加风格 / 角色 LoRA。换 LoRA 要重启引擎（十几秒到一分多钟）。
 - **模型文件夹**：看新下载的模型放在哪；选 ComfyUI 的文件夹，和 ComfyUI 共用模型。
-- **下载模型**：贴 Hugging Face / Civitai 链接，自动放进对应文件夹。要登录的在 `local.env` 写 `HF_TOKEN` / `CIVITAI_TOKEN`。
+- **下载模型**：贴 Hugging Face / Civitai 链接，自动放进对应的子文件夹；可以选下载到 tela 的模型文件夹还是 ComfyUI 的（体检页的一键下载也按这个选择）。要登录的在 `local.env` 写 `HF_TOKEN` / `CIVITAI_TOKEN`。
 - **上传方式**：经代理访问、上传大文件报 413 时打开「分块上传」。
 - **关于和更新**：有新版本时点「更新到 vX」，自动下载、替换程序并重启，作品和设置不动；旧版本保留，`workbench update --rollback` 可以退回。这里也显示 tela 的版本，tela 有新版本时给出更新命令。
 

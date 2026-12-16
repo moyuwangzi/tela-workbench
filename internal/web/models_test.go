@@ -40,6 +40,17 @@ func TestModelDirs(t *testing.T) {
 		t.Errorf("the engine menu does not list the ComfyUI checkpoint: %v", eng.Available.Checkpoints)
 	}
 
+	var dl map[string]any
+	if code := c.do("POST", "/api/downloads/target", map[string]any{"to": "comfy"}, &dl); code != 200 || dl["root"] != filepath.Join(comfy, "models") {
+		t.Errorf("downloads to ComfyUI: %d %v", code, dl)
+	}
+	var rep struct {
+		ModelsDir string `json:"models_dir"`
+	}
+	if c.do("GET", "/api/checkup", nil, &rep); rep.ModelsDir != filepath.Join(comfy, "models") {
+		t.Errorf("the check-up's download folder: %s", rep.ModelsDir)
+	}
+
 	for _, bad := range []string{t.TempDir(), "relative/models", main["path"].(string)} {
 		if code := c.do("POST", "/api/settings/models", map[string]any{"comfy": bad}, nil); code != 422 {
 			t.Errorf("%s: %d, want 422", bad, code)
@@ -48,5 +59,11 @@ func TestModelDirs(t *testing.T) {
 	c.do("POST", "/api/settings/models", map[string]any{"comfy": ""}, &got)
 	if got["source"] != "off" {
 		t.Errorf("back to COMFYUI_MODELS: %v", got)
+	}
+	if c.do("GET", "/api/downloads", nil, &dl); dl["root"] != main["path"] {
+		t.Errorf("no ComfyUI folder any more: downloads go to the main one: %v", dl["root"])
+	}
+	if code := c.do("POST", "/api/downloads/target", map[string]any{"to": "comfy"}, nil); code != 422 {
+		t.Errorf("to ComfyUI without one: %d", code)
 	}
 }

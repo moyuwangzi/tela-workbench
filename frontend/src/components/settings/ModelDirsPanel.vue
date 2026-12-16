@@ -44,7 +44,7 @@ const source: Record<string, string> = {
     <p v-else-if="!d" class="hint"><i class="spin"></i>{{ t("读取中…") }}</p>
     <template v-else>
       <div class="dir-line"><span class="label">{{ t("主目录") }}</span><code>{{ d.main.path }}</code><span class="hint">{{ counts(d.main) }}</span></div>
-      <p class="hint" style="margin: 0">{{ t("下载的模型都放在这里。要换位置，在 local.env 里写 ") }}<code>TELA_MODELS=…</code>{{ t("，再重启工作台。") }}</p>
+      <p class="hint" style="margin: 0">{{ t("新下载的模型默认放在这里。要换位置，在 local.env 里写 ") }}<code>TELA_MODELS=…</code>{{ t("，再重启工作台。") }}</p>
 
       <div class="dir-line"><span class="label">{{ t("ComfyUI 的模型") }}</span>
         <template v-if="d.comfy"><code>{{ d.comfy.path }}</code><span class="hint">{{ counts(d.comfy) }} · {{ source[d.source] || d.source }}</span></template>
@@ -55,7 +55,7 @@ const source: Record<string, string> = {
         <BusyButton v-if="d.source !== 'off'" class="btn ghost" :busy-label="t('不读取')" :run="() => save('off')">{{ t("不读取") }}</BusyButton>
         <BusyButton v-if="d.setting" class="btn ghost" :busy-label="t('恢复默认')" :run="() => save('')">{{ t("恢复默认") }}</BusyButton>
       </form>
-      <p class="hint" style="margin: 0">{{ t("填 ComfyUI 的文件夹或它的 models 文件夹都行。这里的模型只读：不会移动、改动或删除里面的文件，两边共用一份；同名的文件用主目录里的。") }}</p>
+      <p class="hint" style="margin: 0">{{ t("填 ComfyUI 的文件夹或它的 models 文件夹都行。两边的模型一起用，同名的文件用主目录里的；工作台不会移动、改动或删除这里已有的文件。新下载的模型放哪个文件夹，在下面的「下载模型」里选。") }}</p>
       <p v-if="saved && d.engine_running" class="hint" style="margin: 0">{{ t("引擎正在运行：新文件夹里的基模和 LoRA 现在就能在上面选；里面的文本编码器和 VAE 要等引擎下次启动才会用到。") }}</p>
     </template>
   </section>

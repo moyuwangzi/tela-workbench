@@ -136,7 +136,11 @@ type target struct {
 
 // Service runs the downloads (in the web process: they need no GPU).
 type Service struct {
-	Models       string
+	Models string // the main model folder: downloads go here unless the page sends them to ComfyUI's
+	// Comfy is the ComfyUI models folder read too ("" = none); ToComfy says the page sends downloads there.
+	// The two folders have the same layout: only the root changes. nil = main folder only.
+	Comfy        func() string
+	ToComfy      func() bool
 	HFToken      string
 	CivitaiToken string
 	HTTP         *http.Client // nil = a client with sensible timeouts
@@ -413,10 +417,12 @@ func (s *Service) download(ctx context.Context, t *Task, tg target, chosen strin
 	if !knownFolder(folder) {
 		return fail("看不出「%s」该放哪个文件夹，在下载框旁边选一个再试", name)
 	}
-	dest := filepath.Join(s.Models, folder, name)
+	dest := filepath.Join(s.Root(), folder, name)
 	s.update(func() { t.Name, t.Folder = name, &folder })
-	if _, err := os.Lstat(dest); err == nil {
-		return fail("%s/%s 已经有了", folder, name)
+	for _, root := range s.roots() {
+		if _, err := os.Lstat(filepath.Join(root, folder, name)); err == nil {
+			return fail("%s/%s 已经有了", folder, name)
+		}
 	}
 	total := resp.ContentLength
 	if total < 0 {
@@ -497,6 +503,30 @@ func (s *Service) Cancel(id string) (Task, error) {
 	return *t, nil
 }
 
+func (s *Service) comfy() string {
+	if s.Comfy == nil {
+		return ""
+	}
+	return s.Comfy()
+}
+
+// Root is the model folder new downloads go to: the ComfyUI one when the page chose it (and there is one),
+// else the main folder.
+func (s *Service) Root() string {
+	if c := s.comfy(); c != "" && s.ToComfy != nil && s.ToComfy() {
+		return c
+	}
+	return s.Models
+}
+
+// roots are both folders, to see whether a file is there already.
+func (s *Service) roots() []string {
+	if c := s.comfy(); c != "" {
+		return []string{s.Models, c}
+	}
+	return []string{s.Models}
+}
+
 // Listing is every download, newest first, with where they go.
 func (s *Service) Listing() map[string]any {
 	s.mu.Lock()
@@ -507,5 +537,5 @@ func (s *Service) Listing() map[string]any {
 	s.mu.Unlock()
 	sort.Slice(items, func(i, j int) bool { return items[i].Started > items[j].Started })
 	return map[string]any{"folders": folderMap(Folders), "hf_token": s.HFToken != "", "civitai_token": s.CivitaiToken != "",
-		"root": s.Models, "items": items}
+		"root": s.Root(), "main": s.Models, "comfy": s.comfy(), "to_comfy": s.Root() != s.Models, "items": items}
 }

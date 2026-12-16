@@ -1220,13 +1220,11 @@
 "就是主目录": "it is the main folder",
 "模型文件夹": "Model folders",
 "主目录": "Main folder",
-"下载的模型都放在这里。要换位置，在 local.env 里写 ": "Downloaded models go here. To move it, write ",
 "，再重启工作台。": " in local.env and restart the workbench.",
 "ComfyUI 的模型": "ComfyUI models",
 "ComfyUI 的文件夹，比如 /home/me/ComfyUI 或 D:\\ComfyUI_windows_portable": "Your ComfyUI folder, e.g. /home/me/ComfyUI or D:\\ComfyUI_windows_portable",
 "使用这个文件夹": "Use this folder",
 "恢复默认": "Back to default",
-"填 ComfyUI 的文件夹或它的 models 文件夹都行。这里的模型只读：不会移动、改动或删除里面的文件，两边共用一份；同名的文件用主目录里的。": "Either the ComfyUI folder or its models folder works. These models are only read: nothing in it is moved, changed or deleted, and both programs share one copy; when a name exists in both, the main folder's file is used.",
 "引擎正在运行：新文件夹里的基模和 LoRA 现在就能在上面选；里面的文本编码器和 VAE 要等引擎下次启动才会用到。": "The engine is running: the base models and LoRAs in the new folder can be chosen above now; its text encoders and VAEs are used from the engine's next start.",
 "在找：{0}": "Looking in: {0}",
 "在找：{0} 和 ComfyUI 的 {1}": "Looking in: {0} and ComfyUI's {1}",
@@ -1242,5 +1240,11 @@
 "等任务做完、在「渲染引擎」里停止引擎，再在终端里运行这条命令；装好后点「检查更新」，下一个任务就用新版本：": "Wait for the jobs to finish, stop the engine under “Render engine”, then run this command in a terminal; once installed, click “Check for updates” and the next job uses the new version:",
 "装了出图模型 {0}，但出图栏还没选：改图用不了": "The image model {0} is installed but the image slot is empty: image editing cannot run",
 "出图栏还没选：改图用不了": "The image slot is empty: image editing cannot run",
-"原生高清出图、改图（MiniMax-H3-Image）": "Native high-res images and image editing (MiniMax-H3-Image)"
+"原生高清出图、改图（MiniMax-H3-Image）": "Native high-res images and image editing (MiniMax-H3-Image)",
+"下载到": "Download to",
+"tela 的模型文件夹": "tela's model folder",
+"ComfyUI 的模型文件夹": "ComfyUI's model folder",
+"新下载的模型默认放在这里。要换位置，在 local.env 里写 ": "New downloads go here by default. To move it, write ",
+"填 ComfyUI 的文件夹或它的 models 文件夹都行。两边的模型一起用，同名的文件用主目录里的；工作台不会移动、改动或删除这里已有的文件。新下载的模型放哪个文件夹，在下面的「下载模型」里选。": "Either the ComfyUI folder or its models folder works. Models from both folders are used, and when a name exists in both the main folder's file wins; the workbench never moves, changes or deletes files already there. Where new downloads go is chosen under “Download models” below.",
+"还没有 ComfyUI 的模型文件夹：先在「模型文件夹」里选它": "There is no ComfyUI model folder yet: choose it under “Model folders” first"
 }

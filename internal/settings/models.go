@@ -42,3 +42,21 @@ func (s Store) ComfyDirFunc() func() string {
 		return val
 	}
 }
+
+const keyDownloadTo = "download_to"
+
+// DownloadToComfy says new downloads go to the ComfyUI models folder (the main folder otherwise).
+func (s Store) DownloadToComfy() bool {
+	var v string
+	s.DB.GetSetting(keyDownloadTo, &v)
+	return v == "comfy"
+}
+
+// SetDownloadToComfy saves where new downloads go.
+func (s Store) SetDownloadToComfy(on bool) error {
+	v := "main"
+	if on {
+		v = "comfy"
+	}
+	return s.DB.PutSetting(keyDownloadTo, v)
+}

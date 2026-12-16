@@ -30,3 +30,28 @@ func (s *Server) downloadsStart(r *http.Request) (any, error) {
 func (s *Server) downloadsCancel(r *http.Request) (any, error) {
 	return s.Downloads.Cancel(r.PathValue("tid"))
 }
+
+// downloadsTarget: POST /api/downloads/target {"to": "main" | "comfy"} — where new downloads go. The two
+// folders have the same layout (diffusion_models/, loras/ …): only the root changes.
+func (s *Server) downloadsTarget(r *http.Request) (any, error) {
+	var req struct {
+		To string `json:"to"`
+	}
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	switch req.To {
+	case "main":
+	case "comfy":
+		if s.Cfg.ModelDirs().Comfy() == "" {
+			return nil, invalid("还没有 ComfyUI 的模型文件夹：先在「模型文件夹」里选它")
+		}
+	default:
+		return nil, invalid("to 只能是 main / comfy")
+	}
+	if err := s.Settings.SetDownloadToComfy(req.To == "comfy"); err != nil {
+		return nil, err
+	}
+	s.forgetCheckup()
+	return s.Downloads.Listing(), nil
+}

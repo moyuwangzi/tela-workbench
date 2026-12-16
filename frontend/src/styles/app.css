@@ -761,6 +761,7 @@ label.check input[type="checkbox"] { width: 16px; height: 16px; accent-color: va
 .checkup-link { display: flex; flex-direction: row; align-items: center; gap: 12px; padding-top: 10px; padding-bottom: 10px; }
 .checkup-link .hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .checkup-link .btn { flex: none; }
+.dl-target { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .checkup-actions { display: flex; gap: 8px; }
 .checkup-intro { margin: 0; max-width: 80ch; }
 .checkup-summary { margin: 0; font-weight: 600; }

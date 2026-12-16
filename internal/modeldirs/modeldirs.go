@@ -1,6 +1,6 @@
-// Package modeldirs is where the models are: the main folder (TELA_MODELS: downloads go there, the only
-// one written) and, read-only, a ComfyUI models folder, as tela itself resolves them (TELA_MODELS first,
-// then COMFYUI_MODELS). Both use ComfyUI's layout: diffusion_models/, loras/, text_encoders/, vae/ …
+// Package modeldirs is where the models are: the main folder (TELA_MODELS, where downloads go by default)
+// and a ComfyUI models folder used too, as tela itself resolves them (TELA_MODELS first, then
+// COMFYUI_MODELS). Both use ComfyUI's layout: diffusion_models/, loras/, text_encoders/, vae/ …
 package modeldirs
 
 import (

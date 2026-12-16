@@ -237,3 +237,32 @@ func TestGuessFolder(t *testing.T) {
 		}
 	}
 }
+
+func TestDownloadToComfy(t *testing.T) {
+	s, _, _ := fake(t)
+	comfy, to := t.TempDir(), true
+	s.Comfy, s.ToComfy = func() string { return comfy }, func() bool { return to }
+	if l := s.Listing(); l["root"] != comfy || l["to_comfy"] != true {
+		t.Fatalf("listing: %v", l)
+	}
+	tk, err := s.Start(context.Background(), "hf://me/repo/loras/my_lora.safetensors", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := wait(t, s, tk.ID); got.Status != "done" {
+		t.Fatalf("done: %+v", got)
+	}
+	if b, _ := os.ReadFile(filepath.Join(comfy, "loras", "my_lora.safetensors")); string(b) != "LORA" { // same subfolder, other root
+		t.Fatalf("not in the ComfyUI folder: %q", b)
+	}
+	to = false // back to the main folder: a file the ComfyUI folder has is not fetched again
+	tk, _ = s.Start(context.Background(), "hf://me/repo/loras/my_lora.safetensors", "")
+	if got := wait(t, s, tk.ID); got.Status != "failed" || !strings.Contains(got.Error, "已经有了") {
+		t.Errorf("again: %+v", got)
+	}
+	s.Comfy = func() string { return "" } // no ComfyUI folder: the main one whatever the choice
+	to = true
+	if s.Root() != s.Models {
+		t.Error("no ComfyUI folder")
+	}
+}
