@@ -109,7 +109,7 @@ const ICON: Record<string, string> = {
       <p :class="['checkup-summary', rep.counts.fail ? 'fail' : rep.counts.warn ? 'warn' : 'ok']">
         {{ summary }} <a v-if="!rep.counts.fail" href="#/create">{{ t("去创作") }}</a>
       </p>
-      <section v-for="c in rep.checks" :key="c.id" :class="['panel', 'check', c.status]">
+      <section v-for="c in rep.checks" :key="c.id" :class="['panel', 'checkup-item', c.status]">
         <div class="check-head">
           <svg class="check-icon" viewBox="0 0 24 24" aria-hidden="true" v-html="ICON[c.status]"></svg>
           <h2>{{ tr(c.title) }}</h2>
@@ -131,15 +131,15 @@ const ICON: Record<string, string> = {
             <a v-else class="btn small ghost" :href="`#${f.url}`">{{ tr(f.label) }}</a>
           </template>
         </div>
-        <div v-if="c.id === 'models'" class="groups">
+        <div v-if="c.id === 'models'" class="dl-groups">
           <p class="hint" style="margin: 0">{{ t("模型目录 {dir}，还剩 {free}。可以只下一部分，缺什么就少什么功能；下载的进度在「设置 › 下载模型」里也能看到。", { dir: rep.models_dir, free: gb(rep.models_free) }) }}</p>
-          <div v-for="g in rep.groups" :key="g.id" :class="['group', { complete: g.complete }]">
-            <div class="group-head">
+          <div v-for="g in rep.groups" :key="g.id" :class="['dl-group', { complete: g.complete }]">
+            <div class="dl-group-head">
               <strong>{{ tr(g.name) }}</strong>
-              <span v-if="g.complete" class="group-ok">{{ t("已经有了") }}</span>
+              <span v-if="g.complete" class="dl-group-ok">{{ t("已经有了") }}</span>
               <BusyButton v-else class="btn small" :busy-label="t('开始下载…')" :run="() => downloadGroup(g)">{{ t("下载（{v}）", { v: gb(g.missing_bytes) }) }}</BusyButton>
             </div>
-            <ul class="group-files">
+            <ul class="dl-group-files">
               <li v-for="f in g.files" :key="f.path" :class="{ found: f.found }">
                 <span>{{ f.found ? `✓ ${f.found}` : f.path }}</span><span class="hint">{{ f.found ? "" : gb(f.size) }}</span>
               </li>

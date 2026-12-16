@@ -769,18 +769,18 @@ label.check input[type="checkbox"] { width: 16px; height: 16px; accent-color: va
 .checkup-summary.warn { color: var(--warn-text); }
 .checkup-summary.fail { color: var(--error); }
 .checkup-summary a { margin-left: 8px; color: var(--marker-text); }
-.check { display: grid; gap: 8px; padding: 18px 22px; }
+.checkup-item { display: grid; gap: 8px; padding: 18px 22px; }
 .check-head { display: flex; align-items: center; gap: 10px; }
 .check-head h2 { margin: 0; font-size: 15px; flex: 1; }
 .check-icon { width: 22px; height: 22px; flex: none; fill: none; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round;
   border-radius: 50%; padding: 3px; }
-.check.ok .check-icon { stroke: var(--ok); background: color-mix(in srgb, var(--ok) 15%, transparent); }
-.check.warn .check-icon { stroke: var(--warn-text); background: color-mix(in srgb, var(--warn-text) 15%, transparent); }
-.check.fail .check-icon { stroke: var(--error); background: color-mix(in srgb, var(--error) 15%, transparent); }
-.check.fail { border-color: color-mix(in srgb, var(--error) 45%, var(--rule-soft)); }
+.checkup-item.ok .check-icon { stroke: var(--ok); background: color-mix(in srgb, var(--ok) 15%, transparent); }
+.checkup-item.warn .check-icon { stroke: var(--warn-text); background: color-mix(in srgb, var(--warn-text) 15%, transparent); }
+.checkup-item.fail .check-icon { stroke: var(--error); background: color-mix(in srgb, var(--error) 15%, transparent); }
+.checkup-item.fail { border-color: color-mix(in srgb, var(--error) 45%, var(--rule-soft)); }
 .check-state { font-size: 12px; color: var(--faint); }
-.check.fail .check-state { color: var(--error); }
-.check.warn .check-state { color: var(--warn-text); }
+.checkup-item.fail .check-state { color: var(--error); }
+.checkup-item.warn .check-state { color: var(--warn-text); }
 .check-detail { margin: 0 0 0 32px; color: var(--dim); overflow-wrap: anywhere; }
 .check-line { margin: 0 0 0 32px; }
 .check-fixes { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-left: 32px; }
@@ -789,15 +789,15 @@ label.check input[type="checkbox"] { width: 16px; height: 16px; accent-color: va
 .command-row { display: flex; gap: 8px; align-items: center; }
 .command-row code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: var(--well); padding: 7px 10px;
   border-radius: var(--radius-s); font-size: 12.5px; }
-.groups { display: grid; gap: 12px; margin-left: 32px; }
-.group { border: 1px solid var(--rule-soft); border-radius: var(--radius-m); padding: 12px 14px; display: grid; gap: 8px; }
-.group.complete { opacity: .8; }
-.group-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.group-head strong { flex: 1 1 260px; font-weight: 600; }
-.group-ok { color: var(--ok); font-size: 12.5px; }
-.group-files { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12.5px; color: var(--dim); }
-.group-files li { display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
-.group-files li.found { color: var(--ok); }
+.dl-groups { display: grid; gap: 12px; margin-left: 32px; }
+.dl-group { border: 1px solid var(--rule-soft); border-radius: var(--radius-m); padding: 12px 14px; display: grid; gap: 8px; }
+.dl-group.complete { opacity: .8; }
+.dl-group-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.dl-group-head strong { flex: 1 1 260px; font-weight: 600; }
+.dl-group-ok { color: var(--ok); font-size: 12.5px; }
+.dl-group-files { margin: 0; padding: 0; list-style: none; display: grid; gap: 2px; font-size: 12.5px; color: var(--dim); }
+.dl-group-files li { display: flex; justify-content: space-between; gap: 12px; overflow-wrap: anywhere; }
+.dl-group-files li.found { color: var(--ok); }
 
 /* ---------------------------------------------------------------- 更新 */
 .rail-dot.new { background: var(--marker); }
