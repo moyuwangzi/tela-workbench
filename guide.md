@@ -364,7 +364,8 @@ bin/workbench queue                               # 队列里有几个任务
 |---|---|
 | 不知道哪里没装好 | 网页「设置 › 打开体检」逐项看；要别人帮忙时下载诊断包发过去（不含 key 和提示词） |
 | `GLIBC_2.xx not found` | 系统太旧：用 Apptainer 镜像（第 3 节） |
-| 浏览器打开是 403 | 经代理访问但没设 `WORKBENCH_PUBLIC_URL`，Host 不在白名单 |
+| 浏览器打开是 403，或页面说「工作台还不认这个地址」 | 经代理访问但没设 `WORKBENCH_PUBLIC_URL`：照页面上给出的那一行写进 `local.env`，再 `workbench restart` |
+| 换作品文件夹用「软链接」失败 | Windows 要先在系统设置里打开「开发者模式」，或者改用「全部移动」 |
 | 代理地址打开是空白或 404 | 地址末尾少了 `/` |
 | 引擎起不来 | 看 `bin/workbench log engine`：多半是模型名不对、缺文本编码器或 VAE、显存被别的程序占了 |
 | 网页提示「后台任务进程没有运行」 | `bin/workbench start`；还起不来就看 `bin/workbench log runner` |

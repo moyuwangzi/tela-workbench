@@ -80,12 +80,14 @@ type Server struct {
 	checkup   checkupCache
 	update    updateState
 	telaVer   telaVersion
+	outMove   outputsMove
 }
 
 // New wires the services of one install.
 func New(cfg *config.Config, db *store.DB, runner Runner) *Server {
 	tools := &media.Tools{Dir: cfg.FFmpegDir, Managed: cfg.FFmpegManaged(), SIF: cfg.SIF, ContainerOK: cfg.ContainerOK}
 	set := settings.Store{DB: db}
+	cfg.UseOutputs(set.OutputsDir())
 	cfg.ComfySetting = set.ComfyDirFunc()
 	rules := engine.Rules{Models: cfg.ModelDirs(), Settings: set}
 	dl := &downloads.Service{Models: cfg.Models, Comfy: rules.Models.Comfy, ToComfy: set.DownloadToComfy,
@@ -132,7 +134,7 @@ func (s *Server) Close() { s.stop() }
 func (s *Server) Handler() http.Handler {
 	mux := http.NewServeMux()
 	s.routes(mux)
-	return s.recoverer(s.checkHost(s.sameOrigin(mux)))
+	return s.recoverer(s.checkHost(s.sameOrigin(s.holdWrites(mux))))
 }
 
 // sameOrigin refuses state-changing requests (POST, PUT, DELETE) that a browser sends from another site:

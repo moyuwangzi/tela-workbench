@@ -22,6 +22,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
 	"github.com/moyuwangzi/tela-workbench/internal/refs"
+	"github.com/moyuwangzi/tela-workbench/internal/relocate"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 	"github.com/moyuwangzi/tela-workbench/internal/textutil"
 )
@@ -317,8 +318,8 @@ func (s *Service) Delete(j *model.Job) error {
 			continue
 		}
 		p := filepath.Join(s.Outputs, name)
-		os.Remove(p)
-		os.Remove(strings.TrimSuffix(p, filepath.Ext(p)) + ".json")
+		relocate.RemoveWork(p) // after a link move: the file behind the link too
+		relocate.RemoveWork(strings.TrimSuffix(p, filepath.Ext(p)) + ".json")
 	}
 	if m, err := filepath.Glob(filepath.Join(s.Derived, globEscape(j.ID)+"_*")); err == nil {
 		for _, p := range m {

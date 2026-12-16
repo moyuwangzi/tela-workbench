@@ -441,3 +441,16 @@ func ChildEnv(cpus string) []string {
 	}
 	return out
 }
+
+// DefaultOutputs is the works folder when none is chosen: outputs/ in the install folder.
+func (c *Config) DefaultOutputs() string { return filepath.Join(c.Root, "outputs") }
+
+// UseOutputs points the works folder at the one chosen in the settings ("" keeps the default). Both
+// processes call it at start-up, before anything reads Outputs.
+func (c *Config) UseOutputs(dir string) {
+	if dir == "" {
+		return
+	}
+	c.Outputs = dir
+	os.MkdirAll(dir, 0o755)
+}

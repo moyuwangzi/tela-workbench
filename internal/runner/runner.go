@@ -73,6 +73,7 @@ type Runner struct {
 func New(cfg *config.Config, db *store.DB) *Runner {
 	tools := &media.Tools{Dir: cfg.FFmpegDir, Managed: cfg.FFmpegManaged(), SIF: cfg.SIF, ContainerOK: cfg.ContainerOK}
 	set := settings.Store{DB: db}
+	cfg.UseOutputs(set.OutputsDir())
 	cfg.ComfySetting = set.ComfyDirFunc()
 	rules := engine.Rules{Models: cfg.ModelDirs(), Settings: set}
 	roots := refs.Roots{Uploads: cfg.Uploads, Outputs: cfg.Outputs, Derived: cfg.Derived}

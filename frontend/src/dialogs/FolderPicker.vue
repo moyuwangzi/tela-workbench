@@ -12,7 +12,8 @@ interface Place { kind: string; label: string; path: string }
 interface Listing { path: string; parent: string; up: boolean; models: boolean; dirs: Dir[]; places: Place[]; more: boolean }
 
 // check: run on the chosen folder before closing; a failure keeps the dialog open with the reason
-const props = defineProps<{ title: string; start?: string; check?: (path: string) => Promise<unknown> }>();
+// plain: any folder (the works folder), without the ComfyUI marks and hints
+const props = defineProps<{ title: string; start?: string; check?: (path: string) => Promise<unknown>; plain?: boolean }>();
 const emit = defineEmits<{ done: [path?: string] }>();
 
 const here = ref<Listing | null>(null);
@@ -72,16 +73,17 @@ const placeName = (p: Place) => (p.kind === "home" ? t("主文件夹") : p.label
         <button v-for="d in here?.dirs || []" :key="d.path" type="button" role="listitem" :class="['fp-row', { models: d.models }]"
           :title="d.path" @click="go(d.path)">
           <Glyph name="folder" /><span class="n">{{ d.name }}</span>
-          <span v-if="d.models" class="fp-tag">{{ t("✓ 有 ComfyUI 模型") }}</span>
+          <span v-if="d.models && !plain" class="fp-tag">{{ t("✓ 有 ComfyUI 模型") }}</span>
         </button>
         <p v-if="here?.more" class="hint fp-empty">{{ t("文件夹太多，只列出了一部分：可以在上面直接输入路径。") }}</p>
       </div>
       <div class="fp-foot">
         <label class="check"><input v-model="hidden" type="checkbox" @change="go(here ? here.path : null)" />{{ t("显示隐藏的文件夹") }}</label>
-        <span v-if="here?.models" class="fp-ok">{{ t("✓ 这个文件夹可以用") }}</span>
+        <span v-if="plain" class="hint">{{ t("打开要用的文件夹再选；也可以选一个空文件夹") }}</span>
+        <span v-else-if="here?.models" class="fp-ok">{{ t("✓ 这个文件夹可以用") }}</span>
         <span v-else-if="marked" class="hint">{{ t("打开带 ✓ 的文件夹，或者直接选它") }}</span>
         <span v-else class="hint">{{ t("找到 ComfyUI 的文件夹（或者它里面的 models）再选") }}</span>
-        <button :class="['btn', { go: here?.models }]" type="button" :disabled="!here || !here.path || busy" @click="choose">{{ t("选这个文件夹") }}</button>
+        <button :class="['btn', { go: here?.models && !plain }]" type="button" :disabled="!here || !here.path || busy" @click="choose">{{ t("选这个文件夹") }}</button>
       </div>
     </div>
   </AppDialog>

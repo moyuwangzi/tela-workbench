@@ -22,6 +22,7 @@ import (
 type client struct {
 	t   *testing.T
 	srv *httptest.Server
+	db  *store.DB
 }
 
 func newTestServer(t *testing.T) client {
@@ -52,7 +53,7 @@ func newTestServer(t *testing.T) client {
 	t.Cleanup(func() { db.Close() })
 	srv := httptest.NewServer(New(cfg, db, NoRunner{}).Handler())
 	t.Cleanup(srv.Close)
-	return client{t, srv}
+	return client{t, srv, db}
 }
 
 // do sends a request (body: nil, []byte, or anything JSON) and decodes a JSON answer into out.

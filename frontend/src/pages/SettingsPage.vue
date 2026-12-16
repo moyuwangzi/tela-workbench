@@ -6,6 +6,7 @@ import DownloadsPanel from "../components/settings/DownloadsPanel.vue";
 import EnginePanel from "../components/settings/EnginePanel.vue";
 import LlmPanel from "../components/settings/LlmPanel.vue";
 import ModelDirsPanel from "../components/settings/ModelDirsPanel.vue";
+import OutputsPanel from "../components/settings/OutputsPanel.vue";
 import UpdatePanel from "../components/settings/UpdatePanel.vue";
 import { api, uploadSettings } from "../lib/api";
 import { checkupFails } from "../lib/checkup";
@@ -33,6 +34,7 @@ function setChunked() {
     </section>
     <EnginePanel />
     <ModelDirsPanel />
+    <OutputsPanel />
     <DownloadsPanel />
     <LlmPanel :access="access" />
     <section class="panel">

@@ -152,33 +152,36 @@ func (s *Server) installUpdate() (any, error) {
 		s.update.Lock()
 		s.update.installed = rel.Tag
 		s.update.Unlock()
-		s.restartForUpdate()
+		if s.restartAll("update.log") {
+			s.update.Lock()
+			s.update.restarting = true
+			s.update.Unlock()
+		}
 		return nil
 	})
 	return s.updateView(st), nil
 }
 
-// restartForUpdate restarts the page and the runner with the new program, when they were started in the
-// background (the double click, workbench start); a page run by hand says to restart it instead.
-func (s *Server) restartForUpdate() {
+// restartAll restarts the page and the runner (after an update: with the new program; after the works
+// folder moved: reading the new one), when they were started in the background (the double click,
+// workbench start). false: this page was run by hand, the person restarts it.
+func (s *Server) restartAll(logName string) bool {
 	if daemon.New(s.Cfg.Root, s.Cfg.Var, "web").PID() != os.Getpid() {
-		return
+		return false
 	}
-	logf, err := os.OpenFile(filepath.Join(s.Cfg.Var, "update.log"), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
+	logf, err := os.OpenFile(filepath.Join(s.Cfg.Var, logName), os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o644)
 	if err != nil {
-		s.Log.Printf("update: %v", err)
-		return
+		s.Log.Printf("restart: %v", err)
+		return false
 	}
 	defer logf.Close()
 	cmd := exec.Command(s.Exe, "--root", s.Cfg.Root, "restart")
 	cmd.Stdout, cmd.Stderr, cmd.Dir = logf, logf, s.Cfg.Root
 	osutil.Detach(cmd) // it outlives this process, which it stops
 	if err := cmd.Start(); err != nil {
-		s.Log.Printf("update: restart: %v", err)
-		return
+		s.Log.Printf("restart: %v", err)
+		return false
 	}
 	go cmd.Wait()
-	s.update.Lock()
-	s.update.restarting = true
-	s.update.Unlock()
+	return true
 }
