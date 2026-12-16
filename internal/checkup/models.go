@@ -15,10 +15,18 @@ type File struct {
 	Path string   `json:"path"` // in the repository = under the model folder (diffusion_models/…)
 	Size int64    `json:"size"`
 	Alts []string `json:"-"` // globs on the file name, in the same folder (subfolders included)
+	// From: the file's path in the repository when it is not Path (Viggle keeps it under int8/)
+	From string `json:"-"`
 }
 
 // URL is the download link.
-func (f File) URL() string { return "https://huggingface.co/" + f.Repo + "/resolve/main/" + f.Path }
+func (f File) URL() string {
+	from := f.Path
+	if f.From != "" {
+		from = f.From
+	}
+	return "https://huggingface.co/" + f.Repo + "/resolve/main/" + from
+}
 
 // Folder is the model folder the file goes into.
 func (f File) Folder() string { return strings.SplitN(f.Path, "/", 2)[0] }
@@ -31,30 +39,45 @@ type Group struct {
 	Files    []File `json:"files"`
 }
 
-const h3 = "Comfy-Org/MiniMax-H3"
+const (
+	h3     = "Comfy-Org/MiniMax-H3"
+	viggle = "Viggle/Viggle-Remake"
+)
 
 // Groups are the sets the 体检 page offers (sizes from the repositories, December 2026).
 var Groups = []Group{
 	{ID: "base", Name: "必需：文本编码器、视频和音频 VAE", Required: true, Files: []File{
-		{h3, "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", 27_140_000_000, []string{"qwen3vl_32b_minimax_h3*"}},
-		{h3, "vae/minimax_h3_video_vae_int8_convrot.safetensors", 2_810_000_000, []string{"minimax_h3_video_vae*"}},
-		{h3, "vae/minimax_h3_audio_vae_fp32.safetensors", 610_000_000, []string{"minimax_h3_audio_vae*"}},
+		{h3, "text_encoders/qwen3vl_32b_minimax_h3_int8_convrot.safetensors", 27_140_000_000, []string{"qwen3vl_32b_minimax_h3*"}, ""},
+		{h3, "vae/minimax_h3_video_vae_int8_convrot.safetensors", 2_810_000_000, []string{"minimax_h3_video_vae*"}, ""},
+		{h3, "vae/minimax_h3_audio_vae_fp32.safetensors", 610_000_000, []string{"minimax_h3_audio_vae*"}, ""},
 	}},
 	{ID: "fl2va", Name: "文生视频、图生视频、首尾帧、续拍、配音（FL2VA）", Files: []File{
-		{h3, "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors", 20_970_000_000, []string{"minimax_h3_fl2va*"}},
-		{h3, "loras/pika_h3_flex_fl2va_v1_bf16.safetensors", 1_960_000_000, []string{"pika_h3_flex_fl2va*", "minimax_h3_fl2v_turbo*"}},
+		{h3, "diffusion_models/minimax_h3_fl2va_pruned_int8_convrot.safetensors", 20_970_000_000, []string{"minimax_h3_fl2va*"}, ""},
+		{h3, "loras/pika_h3_flex_fl2va_v1_bf16.safetensors", 1_960_000_000, []string{"pika_h3_flex_fl2va*", "minimax_h3_fl2v_turbo*"}, ""},
 	}},
 	{ID: "ref2va", Name: "全能参考、动作迁移、导演台的参考镜头（Ref2VA）", Files: []File{
-		{h3, "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", 20_970_000_000, []string{"minimax_h3_ref2va*"}},
-		{h3, "loras/pika_h3_flex_ref2va_v1_bf16.safetensors", 1_960_000_000, []string{"pika_h3_flex_ref2va*", "minimax_h3_ref2v_turbo*"}},
+		{h3, "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", 20_970_000_000, []string{"minimax_h3_ref2va*"}, ""},
+		{h3, "loras/pika_h3_flex_ref2va_v1_bf16.safetensors", 1_960_000_000, []string{"pika_h3_flex_ref2va*", "minimax_h3_ref2v_turbo*"}, ""},
 	}},
 	{ID: "image", Name: "原生高清出图、改图（MiniMax-H3-Image）", Files: []File{
-		{"Comfy-Org/MiniMax-H3-Image", "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", 20_980_000_000, []string{"minimax_h3_image*"}},
-		{"Comfy-Org/MiniMax-H3-Image", "vae/minimax_h3_image_vae_fp16.safetensors", 1_170_000_000, []string{"*h3_image_vae*"}},
+		{"Comfy-Org/MiniMax-H3-Image", "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", 20_980_000_000, []string{"minimax_h3_image*"}, ""},
+		{"Comfy-Org/MiniMax-H3-Image", "vae/minimax_h3_image_vae_fp16.safetensors", 1_170_000_000, []string{"*h3_image_vae*"}, ""},
+	}},
+	{ID: "swap", Name: "视频换人（Viggle Remake）", Files: []File{
+		{Repo: viggle, Path: "diffusion_models/viggle_remake_swap_pruned_int8_convrot.safetensors", Size: 20_970_000_000,
+			Alts: []string{"*viggle*swap*"}, From: "int8/viggle_remake_swap_pruned_int8_convrot.safetensors"},
+	}},
+	{ID: "vedit", Name: "视频编辑（Viggle Remake）", Files: []File{
+		{Repo: viggle, Path: "diffusion_models/viggle_remake_edit_pruned_int8_convrot.safetensors", Size: 20_970_000_000,
+			Alts: []string{"*viggle*edit*"}, From: "int8/viggle_remake_edit_pruned_int8_convrot.safetensors"},
+	}},
+	{ID: "control", Name: "结构控制（ControlNet-Union，还要有 FL2VA 或 Ref2VA）", Files: []File{
+		{Repo: h3, Path: "model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors", Size: 4_530_000_000,
+			Alts: []string{"*controlnet*union*"}},
 	}},
 	{ID: "relayvsr", Name: "模型放大（RelayVSR 2×）", Files: []File{
-		{"Comfy-Org/RelayVSR", "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors", 5_160_000_000, []string{"relayvsr_x2*"}},
-		{"Comfy-Org/RelayVSR", "vae/relayvsr_flash_vae_x2_fp32.safetensors", 130_000_000, []string{"relayvsr_flash_vae_x2*"}},
+		{"Comfy-Org/RelayVSR", "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors", 5_160_000_000, []string{"relayvsr_x2*"}, ""},
+		{"Comfy-Org/RelayVSR", "vae/relayvsr_flash_vae_x2_fp32.safetensors", 130_000_000, []string{"relayvsr_flash_vae_x2*"}, ""},
 	}},
 }
 

@@ -1332,5 +1332,8 @@
 "还有 {0} 个任务在渲染或排队：等它们完成（或取消）再换作品文件夹": "Hay {0} trabajos en curso o en cola: espera a que terminen (o cancélalos) antes de cambiar la carpeta de obras",
 "已经在迁移作品文件夹了": "Ya se está moviendo la carpeta de obras",
 "正在换作品文件夹：等它完成、工作台重启以后再操作": "Se está cambiando la carpeta de obras: espera a que termine y el banco de trabajo se reinicie",
-"mode 只能是 move 或 link": "mode debe ser move o link"
+"mode 只能是 move 或 link": "mode debe ser move o link",
+"视频换人（Viggle Remake）": "Cambiar persona (Viggle Remake)",
+"视频编辑（Viggle Remake）": "Editar vídeo (Viggle Remake)",
+"结构控制（ControlNet-Union，还要有 FL2VA 或 Ref2VA）": "Control de estructura (ControlNet-Union; requiere también FL2VA o Ref2VA)"
 }

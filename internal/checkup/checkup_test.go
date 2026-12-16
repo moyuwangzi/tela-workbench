@@ -19,6 +19,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/config"
 	"github.com/moyuwangzi/tela-workbench/internal/engine"
 	"github.com/moyuwangzi/tela-workbench/internal/media"
+	"github.com/moyuwangzi/tela-workbench/internal/modeldirs"
 	"github.com/moyuwangzi/tela-workbench/internal/settings"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 	"github.com/ulikunitz/xz"
@@ -350,5 +351,29 @@ func TestPickImage(t *testing.T) {
 	}
 	if pickImage(engine.Available{Checkpoints: []string{"minimax_h3_fl2va_pruned_int8_convrot.safetensors"}}) != "" {
 		t.Error("no image model")
+	}
+}
+
+// Viggle keeps its files under int8/ in the repository; they go to diffusion_models/ and any quantization counts.
+func TestViggleAndControlGroups(t *testing.T) {
+	root := t.TempDir()
+	os.MkdirAll(filepath.Join(root, "diffusion_models", "viggle"), 0o755)
+	os.WriteFile(filepath.Join(root, "diffusion_models", "viggle", "viggle_remake_swap_pruned_int4.safetensors"), nil, 0o644)
+	states := map[string]GroupState{}
+	for _, g := range GroupStates(modeldirs.Dirs{Main: root}) {
+		states[g.ID] = g
+	}
+	swap, edit, ctl := states["swap"], states["vedit"], states["control"]
+	if !swap.Complete || swap.Files[0].Found != filepath.Join("viggle", "viggle_remake_swap_pruned_int4.safetensors") {
+		t.Errorf("swap: %+v", swap)
+	}
+	if edit.Complete || ctl.Complete {
+		t.Error("edit and control should be missing")
+	}
+	if u := edit.Files[0].URL; u != "https://huggingface.co/Viggle/Viggle-Remake/resolve/main/int8/viggle_remake_edit_pruned_int8_convrot.safetensors" {
+		t.Errorf("edit url %s", u)
+	}
+	if edit.Files[0].Folder() != "diffusion_models" || ctl.Files[0].Folder() != "model_patches" {
+		t.Errorf("folders %s %s", edit.Files[0].Folder(), ctl.Files[0].Folder())
 	}
 }

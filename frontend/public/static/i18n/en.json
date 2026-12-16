@@ -1332,5 +1332,8 @@
 "还有 {0} 个任务在渲染或排队：等它们完成（或取消）再换作品文件夹": "{0} jobs are rendering or queued: wait for them to finish (or cancel them) before changing the works folder",
 "已经在迁移作品文件夹了": "The works folder is already being moved",
 "正在换作品文件夹：等它完成、工作台重启以后再操作": "The works folder is being changed: wait until it's done and the workbench has restarted",
-"mode 只能是 move 或 link": "mode must be move or link"
+"mode 只能是 move 或 link": "mode must be move or link",
+"视频换人（Viggle Remake）": "Swap person (Viggle Remake)",
+"视频编辑（Viggle Remake）": "Edit video (Viggle Remake)",
+"结构控制（ControlNet-Union，还要有 FL2VA 或 Ref2VA）": "Structure control (ControlNet-Union; needs FL2VA or Ref2VA too)"
 }
