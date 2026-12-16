@@ -374,7 +374,7 @@ bin/workbench queue                               # 队列里有几个任务
 | 没有托盘图标 | 纯 GNOME 要装 AppIndicator 扩展；没有托盘时从应用菜单右键「停止」；`workbench log tray` 看原因 |
 | 任务失败，说内存快用完了 | `WORKBENCH_MEM_LIMIT_GB` 的内存保护起作用了：先停掉引擎、关掉别的程序再提交，或把上限调高（不要超过会话的真实上限） |
 | `checkpoint not found` | 设置里选的文件不在 `TELA_MODELS` 或 ComfyUI 文件夹的 `diffusion_models/` 下（子文件夹要写相对路径） |
-| 下拉框里没有 ComfyUI 的模型 | ComfyUI 不在 `~/ComfyUI`：到「设置 › 模型文件夹」选它的文件夹 |
+| 下拉框里没有 ComfyUI 的模型 | ComfyUI 不在 `~/ComfyUI`：到「设置 › 模型文件夹」点「浏览…」选它的文件夹 |
 | 换了 LoRA 第一条任务很慢 | 正常：tela 只在启动时加载 LoRA，要重启引擎 |
 | 显存不够 | 关掉别的 GPU 程序；或在设置里「释放显存」；放大和生成不会同时跑 |
 | AI 写提示词超时或返回空 | LLM 没连上（设置页「重新检测」），或思考型模型的输出长度不够 |

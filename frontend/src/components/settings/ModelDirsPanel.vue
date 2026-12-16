@@ -1,11 +1,14 @@
 <script setup lang="ts">
 // 模型文件夹: the main folder (downloads go there, TELA_MODELS) and a ComfyUI models folder read too, as tela
 // itself reads it. Choosing it here only changes where models are looked for: nothing is moved or linked.
-import { ref } from "vue";
+import { defineAsyncComponent, ref } from "vue";
 import BusyButton from "../BusyButton.vue";
 import { api, errText } from "../../lib/api";
 import { t } from "../../lib/i18n";
+import { openDialog } from "../../lib/dialogs";
 import { toast } from "../../lib/toast";
+
+const FolderPicker = defineAsyncComponent(() => import("../../dialogs/FolderPicker.vue"));
 
 interface Folder { path: string; exists: boolean; checkpoints: number; loras: number }
 interface Dirs { main: Folder; comfy: Folder | null; source: string; setting: string; env: string; discovered: string; engine_running: boolean }
@@ -30,6 +33,13 @@ async function save(comfy: string) {
     ? t("找到 {n} 个基模、{m} 个 LoRA", { n: d.value.comfy.checkpoints, m: d.value.comfy.loras }) : t("已保存"));
 }
 
+// 浏览…: pick the folder in a list instead of typing its path; it is used straight away (a folder that
+// is not a ComfyUI models folder keeps the dialog open with the reason)
+async function browse() {
+  const start = path.value.trim() || d.value?.comfy?.path || d.value?.setting || d.value?.discovered || "";
+  await openDialog<string>(FolderPicker, { title: t("选择 ComfyUI 的文件夹"), start: start === "off" ? "" : start, check: save });
+}
+
 const counts = (f: Folder) => (f.exists ? t("{n} 个基模、{m} 个 LoRA", { n: f.checkpoints, m: f.loras }) : t("还不存在（下载时自动建好）"));
 const source: Record<string, string> = {
   setting: t("在这里选的"), env: t("来自 local.env 的 COMFYUI_MODELS"), auto: t("自动找到的"),
@@ -51,6 +61,7 @@ const source: Record<string, string> = {
         <span v-else class="hint">{{ source[d.source] || d.source }}</span></div>
       <form class="dir-form" @submit.prevent>
         <input v-model="path" type="text" spellcheck="false" :placeholder="t('ComfyUI 的文件夹，比如 /home/me/ComfyUI 或 D:\\ComfyUI_windows_portable')" />
+        <button class="btn" type="button" @click="browse">{{ t("浏览…") }}</button>
         <BusyButton class="btn" :disabled="!path.trim()" :busy-label="t('检查中…')" :run="() => save(path.trim())">{{ t("使用这个文件夹") }}</BusyButton>
         <BusyButton v-if="d.source !== 'off'" class="btn ghost" :busy-label="t('不读取')" :run="() => save('off')">{{ t("不读取") }}</BusyButton>
         <BusyButton v-if="d.setting" class="btn ghost" :busy-label="t('恢复默认')" :run="() => save('')">{{ t("恢复默认") }}</BusyButton>
