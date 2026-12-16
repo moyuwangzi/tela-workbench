@@ -2,6 +2,7 @@
 // The studio's header: back to the films, the title, running time, 画幅 / 画质 / 声音, save state,
 // 渲染全部镜头 and 合成成片.
 import BusyButton from "../BusyButton.vue";
+import Glyph from "../Glyph.vue";
 import Seg from "../Seg.vue";
 import { ASPECTS, QUALITY, useStudio } from "../../composables/studio";
 import { api } from "../../lib/api";
@@ -26,7 +27,7 @@ async function assemble() {
 
 <template>
   <header class="studio-head">
-    <a class="btn ghost small" href="#/director" :title="t('所有短片')">{{ t("短片") }}</a>
+    <a class="btn ghost small back-btn" href="#/director" :title="t('回到短片列表')"><Glyph name="back" />{{ t("返回") }}</a>
     <input v-model="doc.title" class="title" :aria-label="t('短片名')" />
     <div class="tc runtime">{{ timecode(s.totalSeconds.value) }}<small>{{ t("{n} 个镜头", { n: doc.shots.length }) }}</small></div>
     <Seg v-model="doc.aspect" :options="ASPECTS.map((a) => [a, a] as [string, string])" />

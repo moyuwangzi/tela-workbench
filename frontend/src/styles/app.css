@@ -335,6 +335,8 @@ details.adv[open] summary { margin-bottom: 12px; }
 .page { padding: 28px 36px 48px; display: flex; flex-direction: column; gap: 22px; }
 .page-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .page-head h1 { margin-right: auto; }
+.back-btn { display: inline-flex; align-items: center; gap: 5px; }
+.back-btn .glyph { display: inline-flex; width: 14px; height: 14px; }
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; }
 .cell { background: var(--deck); border: 1px solid transparent; border-radius: var(--radius-m); overflow: hidden;
   transition: border-color .15s, transform .15s;

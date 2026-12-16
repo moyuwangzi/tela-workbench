@@ -1335,5 +1335,7 @@
 "mode 只能是 move 或 link": "mode debe ser move o link",
 "视频换人（Viggle Remake）": "Cambiar persona (Viggle Remake)",
 "视频编辑（Viggle Remake）": "Editar vídeo (Viggle Remake)",
-"结构控制（ControlNet-Union，还要有 FL2VA 或 Ref2VA）": "Control de estructura (ControlNet-Union; requiere también FL2VA o Ref2VA)"
+"结构控制（ControlNet-Union，还要有 FL2VA 或 Ref2VA）": "Control de estructura (ControlNet-Union; requiere también FL2VA o Ref2VA)",
+"返回": "Volver",
+"回到设置": "Volver a ajustes"
 }

@@ -4,6 +4,7 @@
 // fill the engine slots), a command to copy, a link or a page. Opened by itself the first time something fails.
 import { computed, onBeforeUnmount, ref } from "vue";
 import BusyButton from "../components/BusyButton.vue";
+import Glyph from "../components/Glyph.vue";
 import { api, download, errText } from "../lib/api";
 import { t, tr } from "../lib/i18n";
 import { toast } from "../lib/toast";
@@ -96,6 +97,7 @@ const ICON: Record<string, string> = {
 <template>
   <div class="page checkup">
     <div class="page-head">
+      <a class="btn ghost small back-btn" href="#/settings" :title="t('回到设置')"><Glyph name="back" />{{ t("返回") }}</a>
       <h1>{{ t("体检") }}</h1>
       <div class="checkup-actions">
         <BusyButton class="btn small" :busy-label="t('检查中…')" :run="() => load(true)">{{ t("重新检查") }}</BusyButton>
