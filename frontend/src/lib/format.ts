@@ -28,6 +28,7 @@ export function ago(ts: number): string {
 
 /** file sizes: KB / MB / GB */
 export function bytes(n: number): string {
+  if (n <= 0) return "0 KB";
   if (n >= 1 << 30) return (n / (1 << 30)).toFixed(1) + " GB";
   if (n >= 1 << 20) return (n / (1 << 20)).toFixed(1) + " MB";
   return Math.max(1, Math.round(n / 1024)) + " KB";

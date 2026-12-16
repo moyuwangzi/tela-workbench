@@ -792,7 +792,6 @@
 "模型名，比如 deepseek-chat": "Model name, e.g. deepseek-chat",
 "模型搭配": "Model setup",
 "模型放大": "Upscale",
-"模型放大（RelayVSR 2×）": "Model upscaling (RelayVSR 2×)",
 "模型目录 {0} 还不存在：下面的「下载」会自动建好；已经有模型的话，在 local.env 里用 TELA_MODELS 指向它": "The model folder {0} doesn't exist yet: the downloads below create it. If you already have models, point TELA_MODELS in local.env at them",
 "模型目录 {dir}，还剩 {free}。可以只下一部分，缺什么就少什么功能；下载的进度在「设置 › 下载模型」里也能看到。": "Model folder {dir}, {free} free. You can download only some sets: what is missing just means fewer features. Download progress also shows in Settings › Download models.",
 "模型目录里没有 Viggle Remake 模型": "There's no Viggle Remake model in the model folder",
@@ -1337,5 +1336,13 @@
 "视频编辑（Viggle Remake）": "Edit video (Viggle Remake)",
 "结构控制（ControlNet-Union，还要有 FL2VA 或 Ref2VA）": "Structure control (ControlNet-Union; needs FL2VA or Ref2VA too)",
 "返回": "Back",
-"回到设置": "Back to settings"
+"回到设置": "Back to settings",
+"{a} / {b} 个文件": "{a} / {b} files",
+"画质：越高越清楚，也越慢；2K 直出要大显存": "Quality: higher is sharper and slower; 2K needs a lot of VRAM",
+"打开模型页": "Open the model page",
+"Ideogram 4.6 出图（擅长文字）、改图": "Ideogram 4.6 images (good at text) and image editing",
+"不需要「必需」那组。非商用许可：先在 Hugging Face 打开模型页、登录并同意许可，再在「设置 › 下载模型」填 token。": "Doesn't need the Required set. Non-commercial license: open the model page on Hugging Face, sign in and accept the license, then enter your token in Settings › Download models.",
+"超清（潜空间放大，还要有 FL2VA 或 Ref2VA）": "Ultra (latent upscaler; needs FL2VA or Ref2VA too)",
+"模型放大：RelayVSR 2×（快）": "Model upscaling: RelayVSR 2× (fast)",
+"模型放大：SeedVR2 3B（细节更好，慢一些）": "Model upscaling: SeedVR2 3B (better detail, slower)"
 }

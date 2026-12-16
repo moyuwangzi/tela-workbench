@@ -153,7 +153,7 @@ LLAMA_URL=http://127.0.0.1:8080/v1     # 本地 LLM 的地址（可选）
 | **H 潜空间放大** | 超清（需要 B 或 C） | 0.7 GB |
 | **I 放大模型** | 模型放大：RelayVSR ×2 5.3 GB、SeedVR2 3B 4 GB | 4–9 GB |
 
-推荐的起步组合：A + B（约 53 GB）。再加 C 就有了导演台的主要功能。A、B、C、D、F（换人和编辑分开下）、G 和 RelayVSR ×2 也可以在工作台装好后，到体检页一键下载（不用装 `hf`）。
+推荐的起步组合：A + B（约 53 GB）。再加 C 就有了导演台的主要功能。除了 SeedVR2 7B，每一组都可以在工作台装好后到体检页一键下载（不用装 `hf`；F 的换人和编辑分开下；E 要先在 Hugging Face 同意许可，并在「设置 › 下载模型」填 token）。
 
 下载用 `hf`（`pip install -U huggingface_hub`；旧版叫 `huggingface-cli download`）。`M` 是用户的模型目录：
 

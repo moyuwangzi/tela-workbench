@@ -42,6 +42,7 @@ describe("reading", () => {
   });
   it("bytes", () => {
     expect(bytes(10)).toBe("1 KB");
+    expect(bytes(0)).toBe("0 KB");
     expect(bytes(5 * 2 ** 20)).toBe("5.0 MB");
     expect(bytes(3 * 2 ** 30)).toBe("3.0 GB");
   });

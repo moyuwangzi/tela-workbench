@@ -31,7 +31,8 @@ async function assemble() {
     <input v-model="doc.title" class="title" :aria-label="t('短片名')" />
     <div class="tc runtime">{{ timecode(s.totalSeconds.value) }}<small>{{ t("{n} 个镜头", { n: doc.shots.length }) }}</small></div>
     <Seg v-model="doc.aspect" :options="ASPECTS.map((a) => [a, a] as [string, string])" />
-    <Seg v-model="doc.quality" :options="Object.entries(QUALITY) as [string, string][]" />
+    <label class="quality-pick" :title="t('画质：越高越清楚，也越慢；2K 直出要大显存')"><span>{{ t("画质") }}</span>
+      <select v-model="doc.quality"><option v-for="(label, q) in QUALITY" :key="q" :value="q">{{ label }}</option></select></label>
     <Seg v-model="doc.sound" :options="[['generate', t('生成声音')], ['none', t('静音')]]" />
     <span class="spacer"></span>
     <span class="saved">{{ s.saved.value }}</span>

@@ -13,7 +13,7 @@ import { checkupSeen } from "../lib/checkup";
 interface Fix { kind: "action" | "command" | "link" | "page"; label: string; action?: string; command?: string; url?: string }
 interface Check { id: string; title: string; status: "ok" | "warn" | "fail"; detail: string; lines?: string[]; fixes?: Fix[] }
 interface FileState { repo: string; path: string; size: number; url: string; found: string }
-interface Group { id: string; name: string; required: boolean; files: FileState[]; complete: boolean; missing_bytes: number }
+interface Group { id: string; name: string; required: boolean; note?: string; files: FileState[]; complete: boolean; missing_bytes: number }
 interface Job { id: string; status: string; done: number; total: number; error: string }
 interface Report { checks: Check[]; groups: Group[]; counts: Record<string, number>; models_dir: string; models_free: number; jobs: Job[] }
 interface Download { id: string; url: string; name?: string; folder?: string; status: string; bytes: number; total?: number; rate?: number; error?: string }
@@ -141,6 +141,7 @@ const ICON: Record<string, string> = {
               <span v-if="g.complete" class="dl-group-ok">{{ t("已经有了") }}</span>
               <BusyButton v-else class="btn small" :busy-label="t('开始下载…')" :run="() => downloadGroup(g)">{{ t("下载（{v}）", { v: gb(g.missing_bytes) }) }}</BusyButton>
             </div>
+            <p v-if="g.note" class="hint dl-group-note">{{ tr(g.note) }}<a v-if="g.id === 'ideogram'" href="https://huggingface.co/ideogram-ai/Ideogram-4.6-dev-Comfy" target="_blank" rel="noopener">{{ t("打开模型页") }} ↗</a></p>
             <ul class="dl-group-files">
               <li v-for="f in g.files" :key="f.path" :class="{ found: f.found }">
                 <span>{{ f.found ? `✓ ${f.found}` : f.path }}</span><span class="hint">{{ f.found ? "" : gb(f.size) }}</span>

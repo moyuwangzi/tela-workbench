@@ -343,7 +343,7 @@ func TestCheckupEndpoints(t *testing.T) {
 		}
 		Counts map[string]int
 	}
-	if code := c.do("GET", "/api/checkup?fresh=1", nil, &rep); code != 200 || len(rep.Checks) != 9 || len(rep.Groups) != 8 {
+	if code := c.do("GET", "/api/checkup?fresh=1", nil, &rep); code != 200 || len(rep.Checks) != 9 || len(rep.Groups) != 11 {
 		t.Fatalf("report: %d %+v", code, rep)
 	}
 	var out map[string]any

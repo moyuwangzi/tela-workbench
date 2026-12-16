@@ -36,12 +36,14 @@ type Group struct {
 	ID       string `json:"id"`
 	Name     string `json:"name"`
 	Required bool   `json:"required"`
+	Note     string `json:"note,omitempty"` // shown under the name: what else it needs
 	Files    []File `json:"files"`
 }
 
 const (
-	h3     = "Comfy-Org/MiniMax-H3"
-	viggle = "Viggle/Viggle-Remake"
+	h3       = "Comfy-Org/MiniMax-H3"
+	viggle   = "Viggle/Viggle-Remake"
+	ideogram = "ideogram-ai/Ideogram-4.6-dev-Comfy"
 )
 
 // Groups are the sets the 体检 page offers (sizes from the repositories, December 2026).
@@ -63,6 +65,11 @@ var Groups = []Group{
 		{"Comfy-Org/MiniMax-H3-Image", "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", 20_980_000_000, []string{"minimax_h3_image*"}, ""},
 		{"Comfy-Org/MiniMax-H3-Image", "vae/minimax_h3_image_vae_fp16.safetensors", 1_170_000_000, []string{"*h3_image_vae*"}, ""},
 	}},
+	{ID: "ideogram", Name: "Ideogram 4.6 出图（擅长文字）、改图", Files: []File{
+		{Repo: ideogram, Path: "diffusion_models/ideogram_4.6_int8_convrot.safetensors", Size: 9_590_000_000, Alts: []string{"ideogram_4.6*"}},
+		{Repo: ideogram, Path: "text_encoders/qwen3vl_8b_int8_convrot.safetensors", Size: 9_350_000_000, Alts: []string{"qwen3vl_8b*"}},
+		{Repo: ideogram, Path: "vae/flux2-vae.safetensors", Size: 340_000_000, Alts: []string{"flux2*vae*"}},
+	}, Note: "不需要「必需」那组。非商用许可：先在 Hugging Face 打开模型页、登录并同意许可，再在「设置 › 下载模型」填 token。"},
 	{ID: "swap", Name: "视频换人（Viggle Remake）", Files: []File{
 		{Repo: viggle, Path: "diffusion_models/viggle_remake_swap_pruned_int8_convrot.safetensors", Size: 20_970_000_000,
 			Alts: []string{"*viggle*swap*"}, From: "int8/viggle_remake_swap_pruned_int8_convrot.safetensors"},
@@ -75,9 +82,18 @@ var Groups = []Group{
 		{Repo: h3, Path: "model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot.safetensors", Size: 4_530_000_000,
 			Alts: []string{"*controlnet*union*"}},
 	}},
-	{ID: "relayvsr", Name: "模型放大（RelayVSR 2×）", Files: []File{
+	{ID: "lift", Name: "超清（潜空间放大，还要有 FL2VA 或 Ref2VA）", Files: []File{
+		{Repo: "LBH-123-AI/Minimax_h3_latent_Upscaler", Path: "latent_upscale_models/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors",
+			Size: 690_000_000, Alts: []string{"*latent_upscaler*"},
+			From: "minimax_h3_latent_upscaler_3d_conv_v1/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors"},
+	}},
+	{ID: "relayvsr", Name: "模型放大：RelayVSR 2×（快）", Files: []File{
 		{"Comfy-Org/RelayVSR", "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors", 5_160_000_000, []string{"relayvsr_x2*"}, ""},
 		{"Comfy-Org/RelayVSR", "vae/relayvsr_flash_vae_x2_fp32.safetensors", 130_000_000, []string{"relayvsr_flash_vae_x2*"}, ""},
+	}},
+	{ID: "seedvr2", Name: "模型放大：SeedVR2 3B（细节更好，慢一些）", Files: []File{
+		{Repo: "Comfy-Org/SeedVR2", Path: "diffusion_models/seedvr2_3b_int8_convrot.safetensors", Size: 3_460_000_000, Alts: []string{"seedvr2_3b*"}},
+		{Repo: "Comfy-Org/SeedVR2", Path: "vae/seedvr2_ema_vae_fp16.safetensors", Size: 500_000_000, Alts: []string{"seedvr2_ema_vae*", "ema_vae_fp16*"}},
 	}},
 }
 

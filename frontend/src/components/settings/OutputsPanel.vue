@@ -66,7 +66,10 @@ const busy = computed(() => !!task.value && ["moving", "restarting", "restart_ne
 const pct = computed(() => {
   const k = task.value;
   if (!k) return 0;
-  return k.bytes ? Math.min(100, Math.round((k.bytes_done / k.bytes) * 100)) : k.files ? Math.round((k.files_done / k.files) * 100) : 100;
+  // by size when copying; by files when they only change folder (a rename moves a big file at once)
+  const bySize = k.bytes ? k.bytes_done / k.bytes : 1;
+  const byFiles = k.files ? k.files_done / k.files : 1;
+  return Math.min(100, Math.round(Math.max(bySize, byFiles) * 100));
 });
 const short = computed(() => plan.value && plan.value.free >= 0 && plan.value.free < plan.value.bytes);
 </script>
@@ -82,7 +85,7 @@ const short = computed(() => plan.value && plan.value.free >= 0 && plan.value.fr
 
       <template v-if="task && task.phase === 'moving'">
         <p class="hint" style="margin: 0"><i class="spin"></i>{{ task.mode === "link" ? t("正在建软链接…") : t("正在迁移作品…") }}
-          {{ task.files_done }} / {{ task.files }} · {{ bytes(task.bytes_done) }} / {{ bytes(task.bytes) }}</p>
+          {{ pct }}% · {{ t("{a} / {b} 个文件", { a: task.files_done, b: task.files }) }} · {{ bytes(task.bytes_done) }} / {{ bytes(task.bytes) }}</p>
         <div class="bar"><i :style="{ width: pct + '%' }"></i></div>
         <p class="hint" style="margin: 0">{{ t("迁移时先别生成、删除或上传；完成后工作台会自动重启，页面自己刷新。") }}</p>
       </template>

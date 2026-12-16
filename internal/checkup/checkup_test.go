@@ -373,6 +373,13 @@ func TestViggleAndControlGroups(t *testing.T) {
 	if u := edit.Files[0].URL; u != "https://huggingface.co/Viggle/Viggle-Remake/resolve/main/int8/viggle_remake_edit_pruned_int8_convrot.safetensors" {
 		t.Errorf("edit url %s", u)
 	}
+	lift := states["lift"].Files[0]
+	if lift.Folder() != "latent_upscale_models" || !strings.HasSuffix(lift.URL, "/resolve/main/minimax_h3_latent_upscaler_3d_conv_v1/minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors") {
+		t.Errorf("lift: %s %s", lift.Folder(), lift.URL)
+	}
+	if states["ideogram"].Note == "" || len(states["seedvr2"].Files) != 2 {
+		t.Error("ideogram note / seedvr2 files")
+	}
 	if edit.Files[0].Folder() != "diffusion_models" || ctl.Files[0].Folder() != "model_patches" {
 		t.Errorf("folders %s %s", edit.Files[0].Folder(), ctl.Files[0].Folder())
 	}
