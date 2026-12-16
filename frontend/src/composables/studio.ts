@@ -3,7 +3,7 @@
 // and ticked shots. Call createStudio from the page setup; the page calls dispose() when it unmounts.
 import { computed, inject, provide, reactive, ref, watch, type InjectionKey } from "vue";
 import { api, errText } from "../lib/api";
-import { framesFor, sizeFor } from "../lib/format";
+import { framesFor, sizeFor, sizeShort } from "../lib/format";
 import { t } from "../lib/i18n";
 import { LIB_KINDS } from "../lib/kinds";
 import { toast } from "../lib/toast";
@@ -17,7 +17,7 @@ export const IMAGE_ROLES = ["style"];
 export const AUDIO_ROLES = ["music", "sound"];
 export const MAX_PICS = 4, MAX_AUDIOS = 2; // what one full-reference shot can take
 export const ASPECTS = ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"];
-export const QUALITY: Record<string, string> = { draft: t("草稿"), standard: t("标准"), fine: t("精细") };
+export const QUALITY: Record<string, string> = { draft: t("草稿"), standard: t("标准"), fine: t("精细"), hd: t("768p"), "2k": t("2K 直出") };
 
 export async function createStudio(pid: string) {
   const store = useJobs();
@@ -99,11 +99,13 @@ export async function createStudio(pid: string) {
 
   // the pixel size each shot renders at, from 画幅 + 画质 (the buttons only say "9:16" and "标准")
   const videoMP = ref<Record<string, number> | null>(null);
-  store.recipes().then((r) => { videoMP.value = r.video_mp; }).catch(() => {});
+  const videoShort = ref<Record<string, number>>({});
+  store.recipes().then((r) => { videoMP.value = r.video_mp; videoShort.value = r.video_short || {}; }).catch(() => {});
   const res = computed(() => {
     if (!videoMP.value || !videoMP.value[doc.quality]) return null;
     const [aw, ah] = doc.aspect.split(":").map(Number);
-    const [w, h] = sizeFor(aw, ah, videoMP.value[doc.quality]);
+    const short = videoShort.value[doc.quality];
+    const [w, h] = short ? sizeShort(aw, ah, short) : sizeFor(aw, ah, videoMP.value[doc.quality]);
     const mp = (w * h) / 1e6;
     const [rw, rh] = sizeFor(w, h, Math.min(Math.max(mp * 1.8, 0.92), 1.4)); // what 二采 renders (jobs.refine_of)
     const title = t("每个镜头按 {w}×{ht} 渲染（{aspect} · {v}，24 fps）", { w, ht: h, aspect: doc.aspect, v: QUALITY[doc.quality] })

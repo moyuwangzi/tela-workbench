@@ -14,7 +14,7 @@ import { pickExisting } from "../dialogs/open";
 import { api, errText, runTask, upload } from "../lib/api";
 import { openDialog } from "../lib/dialogs";
 import { type Draft, loadDrafts, saveDrafts } from "../lib/drafts";
-import { framesFor, moveItem, sizeFor, timecode } from "../lib/format";
+import { framesFor, moveItem, sizeFor, sizeShort, timecode } from "../lib/format";
 import { handoff, takeHandoff, type Handoff } from "../lib/handoff";
 import { t, tr } from "../lib/i18n";
 import { toast } from "../lib/toast";
@@ -24,7 +24,10 @@ import { useJobs } from "../stores/jobs";
 
 const ASPECT_NAME: Record<string, string> = { auto: t("跟随素材"), "9:16": t("竖屏 9:16"), "16:9": t("横屏 16:9"), "1:1": t("方形 1:1"),
   "3:4": "3:4", "4:3": "4:3", "21:9": t("宽银幕 21:9"), "2:3": "2:3", "3:2": "3:2", "4:5": "4:5", "5:4": "5:4" };
-const QUALITY: Record<string, string> = { draft: t("草稿"), standard: t("标准"), fine: t("精细"), ultra: t("超清") };
+// hd (768p) and 2k (1440p) are video only, sized by their short side as MiniMax-H3 does: a recipe offers
+// the levels its size table has
+const QUALITY: Record<string, string> = { draft: t("草稿"), standard: t("标准"), fine: t("精细"), hd: t("768p"), "2k": t("2K 直出"), ultra: t("超清") };
+const NO_REFINE = ["ultra", "2k"]; // already rendered at or past the size a 二采 pass renders at
 // finishing passes after the take: 二采 = light high-res re-render, 放大 = upscale model
 const FINISH: Record<string, [string, string[]]> = { none: [t("直接出片"), []], refine: [t("二采"), ["refine"]],
   upscale: [t("模型放大"), ["upscale"]], both: [t("二采 + 放大"), ["refine", "upscale"]] };
@@ -146,7 +149,7 @@ const autoName = computed(() => {
   return r.kind === "image" && !hasPics && !needsPic ? t("自动（AI 选）") : ASPECT_NAME.auto;
 });
 const mp = computed(() => current.value.mp || (isVideo.value ? spec.video_mp : spec.image_mp));
-const levels = computed(() => Object.keys(QUALITY).filter((q) => q !== "ultra" || current.value.lift));
+const levels = computed(() => Object.keys(QUALITY).filter((q) => (q === "ultra" ? current.value.lift : q in (mp.value || {}))));
 
 function autoAspect(): [number, number] {
   const r = current.value;
@@ -161,6 +164,8 @@ function autoAspect(): [number, number] {
 function sizeText(q: string, m: Record<string, number>): string {
   const [aw, ah] = st.value.aspect === "auto" || current.value.aspect_lock ? autoAspect() : st.value.aspect.split(":").map(Number);
   if (q === "ultra") return sizeFor(aw, ah, m.standard, current.value.max_side).map((v) => v * 2).join("×");
+  const short = isVideo.value && spec.video_short?.[q];
+  if (short) return sizeShort(aw, ah, short).join("×");
   return sizeFor(aw, ah, m[q], current.value.max_side).join("×");
 }
 const qualityOptions = computed(() => levels.value.map((q) => [q, QUALITY[q], sizeText(q, mp.value)] as [string, string, string]));
@@ -180,7 +185,7 @@ function clipFrames(): number {
 const wholeLen = computed(() => (guide.value ? Math.min(22, Math.max(0, (guide.value.duration || 0) - (+st.value.video_start || 0))) : 0));
 const videoSlotLabel = computed(() => current.value.slots.find((s) => s.key === "video")?.label || "");
 const allowedFinish = computed(() => (current.value.finish || Object.keys(FINISH))
-  .filter((k) => st.value.quality !== "ultra" || !FINISH[k][1].includes("refine")));
+  .filter((k) => !NO_REFINE.includes(st.value.quality) || !FINISH[k][1].includes("refine")));
 const fin = computed(() => (allowedFinish.value.includes(st.value.finish) ? st.value.finish : "none"));
 const soundOpts = computed(() => current.value.sound_options || ["generate", "none"]);
 
@@ -198,7 +203,7 @@ watch(() => FINISH[fin.value][1].includes("upscale"), (on) => {
 // keep the draft inside what this recipe allows
 watchEffect(() => {
   const s = st.value;
-  if (s.quality === "ultra" && !current.value.lift) s.quality = "standard";
+  if (mp.value && !levels.value.includes(s.quality)) s.quality = "standard"; // (not before the sizes are known)
   if (isVideo.value && !current.value.whole_video && s.seconds > maxSeconds.value) s.seconds = maxSeconds.value;
   if (spec.dials && spec.dials.length && s.dials && s.dials.some((d) => !spec.dials!.includes(d.name))) {
     s.dials = s.dials.filter((d) => spec.dials!.includes(d.name));
@@ -367,6 +372,7 @@ jobs.refresh();
             <Seg v-model="st.aspect" :options="aspects.map((a) => [a, a === 'auto' ? autoName : ASPECT_NAME[a]] as [string, string])" /></div>
           <div v-if="!current.fixed_size" class="field"><label>{{ t("画质") }}</label>
             <div><Seg v-model="st.quality" :options="qualityOptions" />
+              <div v-if="st.quality === '2k'" class="hint">{{ t("直接按 2K 尺寸采样，不用放大。要很大的显存，用时也长很多；显存不够会失败，那就改用精细 + 模型放大") }}</div>
               <div v-if="st.quality === 'ultra'" class="hint">{{ t("先按标准尺寸采样，最后两步在潜空间放大 2 倍再采，细节是真画出来的，不是插值。用时约标准的 2.5 倍") }}</div></div></div>
           <div v-if="isVideo && current.whole_video" class="field"><label>{{ t("时长") }}</label>
             <div class="hint" style="margin: 6px 0 0">{{ guide ? t("整段配音：{v}。画面原样保留，只换声音（最长 22 秒，起点在「高级设置」里调）", { v: timecode(wholeLen) })

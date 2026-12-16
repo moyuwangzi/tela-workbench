@@ -63,6 +63,7 @@ type spec struct {
 	ImageAspects   []string                      `json:"image_aspects"`
 	Aspects        map[string][2]float64         `json:"aspects"`
 	MP             map[string]map[string]float64 `json:"mp"`
+	VideoShort     map[string]int                `json:"video_short"`
 }
 
 var (
@@ -93,6 +94,7 @@ func init() {
 	}
 	ideogramGuides, controlModes, soundLabel = s.IdeogramGuides, s.ControlModes, s.SoundLabel
 	VideoAspects, ImageAspects, Aspects = s.VideoAspects, s.ImageAspects, s.Aspects
+	videoShort = s.VideoShort
 	mp = mpTables{Video: s.MP["video"], Image: s.MP["image"], H3Image: s.MP["h3_image"], Ideogram: s.MP["ideogram"], Remake: s.MP["remake"]}
 }
 
@@ -102,7 +104,12 @@ func ByID(id string) *Recipe { return byID[id] }
 // All lists the recipes in menu order.
 func All() []*Recipe { return all }
 
-// VideoMP is the pixel budget of 草稿 / 标准 / 精细 for videos.
+// videoShort: the video levels set by their short side, as MiniMax-H3 itself sizes them (768p, and 2K =
+// 1440p; the long side rounds down to a multiple of 32: 16:9 is 1344×768 and 2560×1440). Their entries in
+// mp.Video are only the nominal size at 16:9.
+var videoShort map[string]int
+
+// VideoMP is the pixel budget of 草稿 / 标准 / 精细 (and nominally 1MP / 2K) for videos.
 func VideoMP() map[string]float64 { return mp.Video }
 
 const (

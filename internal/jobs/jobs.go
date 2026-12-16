@@ -113,6 +113,9 @@ func passParams(src *model.Job) model.Params {
 	return p
 }
 
+// refineVideoMax is the largest a video's 二采 pass renders (MP): a take already that big (2K) gains nothing.
+const refineVideoMax = 1.4
+
 // CanRefine says why a take cannot get a 二采 pass ("" = it can).
 func (s *Service) CanRefine(src *model.Job) string {
 	if src.Recipe == "import" {
@@ -130,6 +133,9 @@ func (s *Service) CanRefine(src *model.Job) string {
 	}
 	if src.Params.Str("quality") == "ultra" {
 		return "超清已经在大尺寸上采过一遍，不需要二采，可以用模型放大"
+	}
+	if src.Kind == "video" && float64(src.Width)*float64(src.Height) >= refineVideoMax*1e6 {
+		return "画面已经比二采的尺寸大了，不需要二采，可以用模型放大"
 	}
 	return ""
 }
@@ -170,7 +176,7 @@ func (s *Service) RefineOf(src *model.Job, strength string, after []string, set 
 	mp := w * h / 1e6
 	target := math.Min(mp*2, 8.0)
 	if src.Kind == "video" {
-		target = math.Min(math.Max(mp*1.8, 0.92), 1.4)
+		target = math.Min(math.Max(mp*1.8, 0.92), refineVideoMax)
 	}
 	tw, th := media.SizeFor(w, h, target, 0)
 	p := passParams(src)

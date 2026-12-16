@@ -211,7 +211,11 @@ func (pl Planner) Plan(recipeID string, p model.Params) (*Plan, error) {
 	if !ok {
 		return nil, apperr.User("未知画质 %s", quality)
 	}
-	out.Width, out.Height = media.SizeFor(aw, ah, budget, maxSide)
+	if short, ok := videoShort[quality]; ok && r.Kind == "video" {
+		out.Width, out.Height = media.SizeShort(aw, ah, short)
+	} else {
+		out.Width, out.Height = media.SizeFor(aw, ah, budget, maxSide)
+	}
 	if r.Kind != "video" {
 		return out, nil
 	}
@@ -338,6 +342,6 @@ func (pl Planner) Public() map[string]any {
 		list = append(list, out)
 	}
 	return map[string]any{"recipes": list, "aspects": VideoAspects, "control_modes": controlModes,
-		"has_controlnet": pl.Rules.ControlNetFile() != "", "dials": pl.Dials(), "video_mp": mp.Video,
+		"has_controlnet": pl.Rules.ControlNetFile() != "", "dials": pl.Dials(), "video_mp": mp.Video, "video_short": videoShort,
 		"image_mp": mp.Image, "sound_label": soundLabel}
 }

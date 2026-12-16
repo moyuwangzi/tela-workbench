@@ -1266,5 +1266,9 @@
 "请填完整的路径，比如 /home/me/ComfyUI 或 D:\\ComfyUI": "Escribe la ruta completa, por ejemplo /home/me/ComfyUI o D:\\ComfyUI",
 "没有这个文件夹：{0}": "No existe la carpeta: {0}",
 "没有权限打开 {0}": "Sin permiso para abrir {0}",
-"打不开 {0}：{1}": "No se puede abrir {0}: {1}"
+"打不开 {0}：{1}": "No se puede abrir {0}: {1}",
+"2K 直出": "2K nativo",
+"直接按 2K 尺寸采样，不用放大。要很大的显存，用时也长很多；显存不够会失败，那就改用精细 + 模型放大": "Genera directamente a 2K, sin escalar. Necesita mucha VRAM y tarda bastante más; si se queda sin VRAM, usa Alta + escalado con modelo",
+"画面已经比二采的尺寸大了，不需要二采，可以用模型放大": "La imagen ya es más grande que la de un repaso: no hace falta, usa el escalado con modelo",
+"768p": "768p"
 }

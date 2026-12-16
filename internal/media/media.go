@@ -141,6 +141,16 @@ func FramesWithin(seconds float64) int {
 	return max(1, int(math.Floor((seconds*FPS-5)/17)))*17 + 5
 }
 
+// SizeShort sizes a frame by its short side, as MiniMax-H3 does (768p, 2K = 1440p): the short side as
+// given, the long side from the aspect ratio rounded down to a multiple of 32 (16:9 at 768 is 1344×768).
+func SizeShort(aspectW, aspectH float64, short int) (int, int) {
+	long := func(r float64) int { return max(short, int(math.Floor(float64(short)*r/32))*32) }
+	if aspectW >= aspectH {
+		return long(aspectW / aspectH), short
+	}
+	return short, long(aspectH / aspectW)
+}
+
 // SizeFor picks W×H in multiples of 32 near the pixel budget, choosing the rounding that keeps the aspect
 // ratio closest (independent rounding turned 9:16 at 0.57 MP into 576×992, a 3 % squash). maxSide 0 = none.
 func SizeFor(aspectW, aspectH, megapixels float64, maxSide int) (int, int) {

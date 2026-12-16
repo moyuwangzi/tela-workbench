@@ -33,6 +33,13 @@ export function bytes(n: number): string {
   return Math.max(1, Math.round(n / 1024)) + " KB";
 }
 
+// Same as media.SizeShort: a video level set by its short side (MiniMax-H3's 768p, 2K = 1440p), the long
+// side rounded down to a multiple of 32.
+export function sizeShort(aw: number, ah: number, short: number): [number, number] {
+  const long = (r: number) => Math.max(short, Math.floor(short * r / 32) * 32);
+  return aw >= ah ? [long(aw / ah), short] : [short, long(ah / aw)];
+}
+
 // Same rounding as media.SizeFor on the server: multiples of 32 near the pixel budget (in megapixels),
 // keeping the aspect ratio closest, the long side at most `cap` when given.
 export function sizeFor(aw: number, ah: number, mp: number, cap: number | null = null): [number, number] {

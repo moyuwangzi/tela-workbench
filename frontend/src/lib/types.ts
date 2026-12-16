@@ -141,6 +141,7 @@ export interface RecipeSpec {
   aspects: string[];
   image_mp: Record<string, number>;
   video_mp: Record<string, number>;
+  video_short?: Record<string, number>;
   sound_label: Record<string, string>;
   control_modes: Record<string, string>;
   dials?: string[];

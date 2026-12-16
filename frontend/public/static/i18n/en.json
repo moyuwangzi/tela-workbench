@@ -1266,5 +1266,9 @@
 "请填完整的路径，比如 /home/me/ComfyUI 或 D:\\ComfyUI": "Enter the full path, such as /home/me/ComfyUI or D:\\ComfyUI",
 "没有这个文件夹：{0}": "No such folder: {0}",
 "没有权限打开 {0}": "No permission to open {0}",
-"打不开 {0}：{1}": "Can't open {0}: {1}"
+"打不开 {0}：{1}": "Can't open {0}: {1}",
+"2K 直出": "2K native",
+"直接按 2K 尺寸采样，不用放大。要很大的显存，用时也长很多；显存不够会失败，那就改用精细 + 模型放大": "Samples straight at 2K, no upscaling. Needs a lot of VRAM and takes much longer; if it runs out of VRAM, use Fine + model upscaling instead",
+"画面已经比二采的尺寸大了，不需要二采，可以用模型放大": "The frame is already larger than a refine pass renders: no refine needed, use model upscaling",
+"768p": "768p"
 }

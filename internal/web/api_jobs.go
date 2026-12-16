@@ -83,7 +83,7 @@ func (q *jobReq) check() error {
 	if q.Aspect == "" {
 		q.Aspect = "auto"
 	}
-	if q.Quality, err = oneOf(q.Quality, "standard", "draft", "standard", "fine", "ultra"); err != nil {
+	if q.Quality, err = oneOf(q.Quality, "standard", "draft", "standard", "fine", "hd", "2k", "ultra"); err != nil {
 		return err
 	}
 	if q.Seconds == nil {
