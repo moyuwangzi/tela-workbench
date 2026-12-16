@@ -11,6 +11,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"html"
 	"io"
 	"io/fs"
 	"log"
@@ -159,12 +160,51 @@ func (s *Server) checkHost(next http.Handler) http.Handler {
 		}
 		host = strings.Trim(host, "[]")
 		if !s.Cfg.AllowedHosts[host] {
-			writeJSON(w, http.StatusForbidden, map[string]string{"detail": "host '" + host + "' not allowed"})
+			hostRefused(w, r, host)
 			return
 		}
 		next.ServeHTTP(w, r)
 	})
 }
+
+// hostRefused says how to let a proxy's address in: a page for someone opening it in a browser (the
+// address bar is the URL to write down), JSON for anything else. The host is the request's own header, so
+// it is escaped; nothing about this install (paths, settings) is shown to a host that is not allowed.
+func hostRefused(w http.ResponseWriter, r *http.Request, host string) {
+	if r.Method != http.MethodGet || !strings.Contains(r.Header.Get("Accept"), "text/html") {
+		writeJSON(w, http.StatusForbidden, map[string]string{"detail": "工作台不接受通过 " + host +
+			" 打开：在 local.env 里写上 WORKBENCH_PUBLIC_URL=浏览器里的地址，再重启工作台（workbench restart）"})
+		return
+	}
+	h := html.EscapeString(host)
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusForbidden)
+	io.WriteString(w, strings.NewReplacer("{host}", h).Replace(hostRefusedPage))
+}
+
+const hostRefusedPage = `<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>Tela 工作台：还不认这个地址</title>
+<style>body{font:15px/1.6 system-ui,sans-serif;max-width:720px;margin:48px auto;padding:0 20px;color:#ddd;background:#18171c}
+code,pre{font-family:ui-monospace,monospace;background:#26252c;border-radius:6px}code{padding:1px 5px}
+pre{padding:12px 14px;white-space:pre-wrap;word-break:break-all}h1{font-size:20px}h2{font-size:16px;margin-top:32px}.dim{color:#999}</style></head>
+<body>
+<h1>工作台还不认 <code>{host}</code> 这个地址</h1>
+<p>为了安全，工作台默认只接受 <code>127.0.0.1</code> 和 <code>localhost</code>。通过代理（比如 Jupyter 的 proxy）打开时，要先告诉它代理的地址：</p>
+<p>1. 在工作台的数据文件夹里（默认 <code>~/TelaWorkbench</code>）打开或新建 <code>local.env</code>，加上这一行：</p>
+<pre class="line">WORKBENCH_PUBLIC_URL=（浏览器地址栏里的地址）</pre>
+<p>2. 重启工作台：在放 workbench 程序的文件夹里运行 <code>workbench restart</code>（Windows 是 <code>workbench.exe restart</code>），然后刷新这个页面。</p>
+<h2>This address is not allowed yet</h2>
+<p class="dim">For safety the workbench only accepts <code>127.0.0.1</code> and <code>localhost</code>. To open it through a proxy, add the line above to <code>local.env</code> in its data folder (<code>~/TelaWorkbench</code> by default), run <code>workbench restart</code>, then reload this page.</p>
+<script>
+// the address bar is exactly the URL to write down (the proxy's path included)
+var u = location.href.split("#")[0].split("?")[0];
+if (u.slice(-1) !== "/") u = u.replace(/[^\/]*$/, "");
+document.querySelectorAll(".line").forEach(function (e) { e.textContent = "WORKBENCH_PUBLIC_URL=" + u; });
+</script>
+</body></html>
+`
 
 func (s *Server) recoverer(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

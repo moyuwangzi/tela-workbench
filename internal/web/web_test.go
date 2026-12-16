@@ -117,11 +117,30 @@ func TestHostCheckAndPage(t *testing.T) {
 	req, _ := http.NewRequest("GET", c.srv.URL+"/api/status", nil)
 	req.Host = "evil.example.com:7860"
 	resp, _ := http.DefaultClient.Do(req)
-	if resp.StatusCode != 403 {
-		t.Errorf("foreign host: %d", resp.StatusCode)
+	var e map[string]string
+	json.NewDecoder(resp.Body).Decode(&e)
+	if resp.StatusCode != 403 || !strings.Contains(e["detail"], "WORKBENCH_PUBLIC_URL") {
+		t.Errorf("foreign host: %d %v", resp.StatusCode, e)
+	}
+	// a browser gets a page saying what to write in local.env
+	req, _ = http.NewRequest("GET", c.srv.URL+"/", nil)
+	req.Host = "jupyter.example.org"
+	req.Header.Set("Accept", "text/html,application/xhtml+xml")
+	resp, _ = http.DefaultClient.Do(req)
+	b, _ := io.ReadAll(resp.Body)
+	if resp.StatusCode != 403 || !strings.Contains(string(b), "WORKBENCH_PUBLIC_URL") || !strings.Contains(string(b), "<code>jupyter.example.org</code>") {
+		t.Errorf("refused page: %d %s", resp.StatusCode, b)
+	}
+	// the host shown is escaped (Go's server already refuses such a Host header; this is the second guard)
+	rec := httptest.NewRecorder()
+	r := httptest.NewRequest("GET", "/", nil)
+	r.Header.Set("Accept", "text/html")
+	hostRefused(rec, r, `x"><script>evil()</script>`)
+	if body := rec.Body.String(); strings.Contains(body, "<script>evil()") || !strings.Contains(body, "x&#34;&gt;&lt;script&gt;") {
+		t.Errorf("host not escaped: %s", body)
 	}
 	resp, _ = http.Get(c.srv.URL + "/")
-	b, _ := io.ReadAll(resp.Body)
+	b, _ = io.ReadAll(resp.Body)
 	if string(b) != "<html>page</html>" || resp.Header.Get("Cache-Control") != "no-cache" {
 		t.Errorf("page %q %v", b, resp.Header)
 	}

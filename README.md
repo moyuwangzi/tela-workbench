@@ -127,7 +127,7 @@ workbench update                  # 更新到最新版本
 workbench help                    # 全部命令
 ```
 
-经代理访问（比如 JupyterHub 的 `…/proxy/7860/`）时，在 `local.env` 写 `WORKBENCH_PUBLIC_URL`。网页没有登录，多人共用的电脑请注意。
+经代理访问（比如 JupyterHub 的 `…/proxy/7860/`）时，在数据文件夹（默认 `~/TelaWorkbench`）的 `local.env` 里写 `WORKBENCH_PUBLIC_URL=浏览器里的地址`，再 `workbench restart`；没写的话打开会看到一页说明，地址已经替你填好。网页没有登录，多人共用的电脑请注意。
 
 ## 许可
 
