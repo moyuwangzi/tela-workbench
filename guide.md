@@ -25,7 +25,7 @@
 | 1 | 仓库克隆到哪个目录？ | `~/tela-workbench` |
 | 2 | tela 已经装了吗？没装的话装到哪？ | 装到 `~/.local`（程序在 `~/.local/bin/tela`） |
 | 3 | 构建要用 Go 和 Node.js：机器上已经有了吗？没有的话装到哪？ | 装在用户目录：`~/.local/go`、`~/.local/node` |
-| 4 | 模型目录在哪？已经有 ComfyUI 的 `models/` 吗？ | 有 ComfyUI 就共用它的 `models/`，没有就 `~/.tela/models` |
+| 4 | 模型放在哪？已经有 ComfyUI 的 `models/` 吗？ | 新下载的放 `~/.tela/models`；已有 ComfyUI 的模型就直接读它的 `models/`（只读，不用移动） |
 | 5 | 要下载哪些模型？（把第 4 节的菜单和大小给用户看，可以一个都不下） | 只下「基础 + FL2VA」，约 53 GB |
 | 6 | 模型目录所在磁盘有多少空间？（agent 可以自己用 `df -h` 查，再请用户确认） | — |
 | 7 | 有没有给 AI 写提示词用的多模态 LLM（OpenAI 兼容接口，本地或云端）？ | 没有也能用，只是提示词要自己写 |
@@ -80,7 +80,8 @@ Windows 用发布包，不用构建：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/sfumato-ai/tela/main/install.sh | TELA_INSTALL_DIR=<问题2的目录> sh
-<目录>/bin/tela doctor           # 版本，以及 GPU、显存、内存、模型、ffmpeg 的检查
+<目录>/bin/tela --version
+<目录>/bin/tela doctor           # 检查 GPU、显存、内存、模型、ffmpeg
 ```
 
 `TELA_VERSION` 可以指定版本（默认最新）。
@@ -123,7 +124,8 @@ bin/workbench fetch-guides         # MiniMax 官方提示词指南，下到 var/
 
 ```bash
 TELA_BIN=<tela 路径>                  # 不在 PATH 里时
-TELA_MODELS=<模型目录>
+TELA_MODELS=<模型目录>                # 新下载的模型放这里；不写就是 ~/.tela/models
+COMFYUI_MODELS=<ComfyUI 的 models 目录>  # 已有 ComfyUI 的模型时（只读）；在 ~/ComfyUI/models 的话不用写
 TELA_CPUS=0-7  WORKBENCH_CPUS=0-7      # 有限制时
 WORKBENCH_PUBLIC_URL=https://…/proxy/7860/   # 经代理访问时，末尾的 / 不能少
 LLAMA_URL=http://127.0.0.1:8080/v1     # 本地 LLM 的地址（可选）
@@ -151,7 +153,7 @@ LLAMA_URL=http://127.0.0.1:8080/v1     # 本地 LLM 的地址（可选）
 | **H 潜空间放大** | 超清（需要 B 或 C） | 0.7 GB |
 | **I 放大模型** | 模型放大：RelayVSR ×2 5.3 GB、SeedVR2 3B 4 GB | 4–9 GB |
 
-推荐的起步组合：A + B（约 53 GB）。再加 C 就有了导演台的主要功能。
+推荐的起步组合：A + B（约 53 GB）。再加 C 就有了导演台的主要功能。A、B、C、D 和 RelayVSR ×2 也可以在工作台装好后，到体检页一键下载（不用装 `hf`）。
 
 下载用 `hf`（`pip install -U huggingface_hub`；旧版叫 `huggingface-cli download`）。`M` 是用户的模型目录：
 
@@ -194,6 +196,7 @@ hf download Comfy-Org/SeedVR2 diffusion_models/seedvr2_3b_int8_convrot.safetenso
 - 大文件放后台下，下完核对大小。`hf` 会用 `.cache` 断点续传。
 - `hf download --local-dir` 会保留仓库里的子目录，所以上面的命令都把文件落在了正确的文件夹里（F、H 组要挪一下）。基模、LoRA、ControlNet 放在子文件夹里也找得到，Ideogram 的文本编码器和 VAE 也会自动找到；潜空间放大和放大模型必须放在各自文件夹的顶层。
 - 用户已有其他 H3 合并模型（比如 10Eros）时，放进 `diffusion_models/` 就行，不用再下 B / C 的基模。
+- 用户已有 ComfyUI 的模型时不用重下、也不用移动：在 `local.env` 写 `COMFYUI_MODELS`，或让用户在网页「设置 › 模型文件夹」里选 ComfyUI 的文件夹。工作台和 tela 都只读那里，同名文件优先用 `TELA_MODELS` 里的。
 - 下完运行 `tela doctor`，确认模型被识别。
 
 ---
@@ -210,7 +213,7 @@ curl -s http://127.0.0.1:7860/api/status       # 能返回 JSON 就行
 引擎（tela serve）不用手动启动，第一个任务会让后台任务进程把它起来。全新安装的默认模型是 10Eros，用户多半没有，所以要按实际下载的模型设置三栏。最简单的是让体检按已有的模型自动填：
 
 ```bash
-curl -s -X POST http://127.0.0.1:7860/api/checkup/fix -H 'content-type: application/json' -d '{"action":"engine"}'   # 返回改了哪几栏
+curl -s -X POST http://127.0.0.1:7860/api/checkup/fix -H 'content-type: application/json' -d '{"action":"engine"}'   # 返回改了哪几栏（下了 D 或 E 也会填好出图栏）
 ```
 
 也可以让用户在网页「设置 › 渲染引擎」里选，或者自己指定：
@@ -244,7 +247,7 @@ LLM：请用户打开网页「设置 › 写提示词的 AI」，选「本地 ll
 curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:7860/      # 200
 curl -s http://127.0.0.1:7860/api/status                             # engine / guides_ready / queue
 curl -s http://127.0.0.1:7860/api/recipes | python3 -c 'import json,sys; print([r["id"] for r in json.load(sys.stdin)["recipes"]])'
-<tela> doctor
+<tela> --version && <tela> doctor
 ```
 
 - `guides_ready` 为 `true` 才说明官方提示词指南下好了（第 4 节的 `fetch-guides`，或网页启动时自动下载；失败原因在 `bin/workbench log web`）。
@@ -370,7 +373,8 @@ bin/workbench queue                               # 队列里有几个任务
 | 双击后端口不是 7860 | 7860 被别的程序占了，自动换了一个；`workbench status` 显示实际地址。想固定端口就在 `local.env` 写 `WORKBENCH_PORT`（被占时会报错而不是换） |
 | 没有托盘图标 | 纯 GNOME 要装 AppIndicator 扩展；没有托盘时从应用菜单右键「停止」；`workbench log tray` 看原因 |
 | 任务失败，说内存快用完了 | `WORKBENCH_MEM_LIMIT_GB` 的内存保护起作用了：先停掉引擎、关掉别的程序再提交，或把上限调高（不要超过会话的真实上限） |
-| `checkpoint not found` | 设置里选的文件不在 `TELA_MODELS/diffusion_models/` 下（子文件夹要写相对路径） |
+| `checkpoint not found` | 设置里选的文件不在 `TELA_MODELS` 或 ComfyUI 文件夹的 `diffusion_models/` 下（子文件夹要写相对路径） |
+| 下拉框里没有 ComfyUI 的模型 | ComfyUI 不在 `~/ComfyUI`：到「设置 › 模型文件夹」选它的文件夹 |
 | 换了 LoRA 第一条任务很慢 | 正常：tela 只在启动时加载 LoRA，要重启引擎 |
 | 显存不够 | 关掉别的 GPU 程序；或在设置里「释放显存」；放大和生成不会同时跑 |
 | AI 写提示词超时或返回空 | LLM 没连上（设置页「重新检测」），或思考型模型的输出长度不够 |

@@ -94,7 +94,7 @@ func (s *Server) checkupFix(r *http.Request) (any, error) {
 // downloadGroup starts a download for every file of a starter set that is not there yet.
 func (s *Server) downloadGroup(ctx context.Context, id string) (any, error) {
 	var group *checkup.GroupState
-	for _, g := range checkup.GroupStates(s.Cfg.Models) {
+	for _, g := range checkup.GroupStates(s.Cfg.ModelDirs()) {
 		if g.ID == id {
 			group = &g
 			break

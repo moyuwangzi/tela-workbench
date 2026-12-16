@@ -23,20 +23,18 @@ type Planner struct {
 
 // LiftFile is the native latent upscaler (SelfLift) for 超清, "" if none is installed.
 func (pl Planner) LiftFile() string {
-	m, _ := filepath.Glob(filepath.Join(pl.Rules.Models, "latent_upscale_models", "*latent_upscaler*.safetensors"))
-	sort.Strings(m)
+	m := pl.Rules.Models.Glob("latent_upscale_models", "*latent_upscaler*.safetensors")
 	if len(m) == 0 {
 		return ""
 	}
-	return filepath.Base(m[0])
+	return pl.Rules.Models.Ref("latent_upscale_models", filepath.Base(m[0]))
 }
 
 // Dials lists the steering vectors tela can load (dials/ or loras/dials/ under the model folder).
 func (pl Planner) Dials() []string {
 	seen := map[string]bool{}
 	for _, sub := range []string{"dials", "loras/dials"} {
-		m, _ := filepath.Glob(filepath.Join(pl.Rules.Models, sub, "*.safetensors"))
-		for _, f := range m {
+		for _, f := range pl.Rules.Models.Glob(sub, "*.safetensors") {
 			if st, err := os.Stat(f); err == nil && !st.IsDir() {
 				seen[strings.TrimSuffix(filepath.Base(f), ".safetensors")] = true
 			}

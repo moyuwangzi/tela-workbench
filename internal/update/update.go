@@ -51,7 +51,12 @@ type Release struct {
 
 // Latest fetches the newest release (nil, nil when the project has none yet).
 func Latest(ctx context.Context, client *http.Client, userAgent string) (*Release, error) {
-	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(API, "/")+"/repos/"+Repo+"/releases/latest", nil)
+	return LatestOf(ctx, client, userAgent, Repo)
+}
+
+// LatestOf is the latest release of another repository (owner/name), nil when it has none.
+func LatestOf(ctx context.Context, client *http.Client, userAgent, repo string) (*Release, error) {
+	req, err := http.NewRequestWithContext(ctx, "GET", strings.TrimRight(API, "/")+"/repos/"+repo+"/releases/latest", nil)
 	if err != nil {
 		return nil, err
 	}

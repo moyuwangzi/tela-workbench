@@ -758,8 +758,9 @@ label.check input[type="checkbox"] { width: 16px; height: 16px; accent-color: va
 .rail a[data-route] { position: relative; }
 .rail-dot { position: absolute; top: 8px; right: calc(50% - 16px); width: 8px; height: 8px; border-radius: 50%;
   background: var(--live); box-shadow: 0 0 0 2px var(--rail); }
-.checkup-link { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-.checkup-link > div { flex: 1 1 320px; display: grid; gap: 6px; }
+.checkup-link { display: flex; flex-direction: row; align-items: center; gap: 12px; padding-top: 10px; padding-bottom: 10px; }
+.checkup-link .hint { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.checkup-link .btn { flex: none; }
 .checkup-actions { display: flex; gap: 8px; }
 .checkup-intro { margin: 0; max-width: 80ch; }
 .checkup-summary { margin: 0; font-weight: 600; }
@@ -809,3 +810,7 @@ label.check input[type="checkbox"] { width: 16px; height: 16px; accent-color: va
   color: var(--dim); background: var(--well); border-radius: var(--radius-s); padding: 10px 12px; }
 .update-actions { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
 .update-panel code { white-space: nowrap; font-size: 12px; }
+.tela-line { display: grid; gap: 6px; padding-top: 10px; border-top: 1px solid var(--rule-soft); }
+.tela-new { color: var(--marker); }
+.cmd-row { display: flex; gap: 8px; align-items: center; }
+.update-panel code.cmd { white-space: normal; overflow-wrap: anywhere; flex: 1; min-width: 0; padding: 6px 8px; }

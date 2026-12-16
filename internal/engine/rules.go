@@ -9,7 +9,6 @@ package engine
 import (
 	"encoding/binary"
 	"encoding/json"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,6 +16,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/moyuwangzi/tela-workbench/internal/modeldirs"
 	"github.com/moyuwangzi/tela-workbench/internal/settings"
 )
 
@@ -148,15 +148,14 @@ func isFixed(slot string) bool { return slot == "swap" || slot == "vedit" }
 
 // Rules answers questions about the models installed and the slots set up.
 type Rules struct {
-	Models   string
+	Models   modeldirs.Dirs
 	Settings settings.Store
 }
 
 // ViggleFile is the Viggle Remake checkpoint for "swap" or "edit" (INT8 preferred over INT4), "" if none.
 func (r Rules) ViggleFile(kind string) string {
-	root := filepath.Join(r.Models, "diffusion_models")
 	var found []string
-	walk(root, func(rel string) {
+	r.Models.Walk("diffusion_models", func(rel, _ string) {
 		if base := filepath.Base(rel); strings.HasSuffix(base, ".safetensors") && matchViggle(base, kind) {
 			found = append(found, rel)
 		}
@@ -177,19 +176,6 @@ func (r Rules) ViggleFile(kind string) string {
 func matchViggle(name, kind string) bool {
 	i := strings.Index(name, "viggle")
 	return i >= 0 && strings.Contains(name[i+len("viggle"):], kind)
-}
-
-// walk calls fn with every file under root, relative to it (symlinked folders are not entered, as with
-// Python's Path.rglob).
-func walk(root string, fn func(rel string)) {
-	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil
-		}
-		rel, _ := filepath.Rel(root, p)
-		fn(rel)
-		return nil
-	})
 }
 
 // Engine reads the slot settings (defaults when the database cannot be read).
@@ -274,7 +260,7 @@ func LoraKey(lora string, styles []settings.Style) string {
 
 // LoraMode reads what a LoRA was trained on (fl2va / ref2va / image …) from its safetensors header, or "".
 func (r Rules) LoraMode(name string) string {
-	f, err := os.Open(filepath.Join(r.Models, "loras", name))
+	f, err := os.Open(r.Models.Find("loras", name))
 	if err != nil {
 		return ""
 	}
@@ -381,9 +367,8 @@ func (r Rules) Supports(recipe string, inputs map[string][]string) bool {
 
 // ControlNetFile is the MiniMax-H3 ControlNet-Union in model_patches/ (v2 INT8 preferred), "" if none.
 func (r Rules) ControlNetFile() string {
-	root := filepath.Join(r.Models, "model_patches")
 	var found []string
-	walk(root, func(rel string) {
+	r.Models.Walk("model_patches", func(rel, _ string) {
 		name := filepath.Base(rel)
 		if strings.HasSuffix(name, ".safetensors") {
 			if i := strings.Index(name, "controlnet"); i >= 0 && strings.Contains(name[i:], "union") {

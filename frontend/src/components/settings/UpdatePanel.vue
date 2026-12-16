@@ -65,6 +65,11 @@ async function install() {
 }
 if (u.value?.job?.status === "running") poll();
 
+async function copyCmd(cmd: string) {
+  try { await navigator.clipboard.writeText(cmd); toast(t("已复制")); }
+  catch { toast(t("复制不了：请手动选中复制"), true); }
+}
+
 const date = (s: string) => (s ? new Date(s).toLocaleDateString() : "");
 const jobText = computed(() => {
   const j = u.value?.job;
@@ -98,6 +103,17 @@ const jobText = computed(() => {
         </div>
       </div>
       <p v-else-if="u.source_build" class="hint" style="margin: 0">{{ t("这是从源码构建的版本：用 git pull 和 make build 更新") }}</p>
+
+      <div class="tela-line">
+        <p class="update-line">{{ t("tela 引擎") }} <b>{{ u.tela?.current || t("没读到版本") }}</b>
+          <span v-if="u.tela?.latest && !u.tela.newer && u.tela.current" class="update-ok">{{ t("已经是最新版本") }}</span>
+          <template v-if="u.tela?.newer"><b class="tela-new">{{ t("新版本 {v}", { v: u.tela.latest }) }}</b>
+            <a class="hint" :href="u.tela.url" target="_blank" rel="noopener">{{ t("发布页") }} ↗</a></template></p>
+        <template v-if="u.tela?.newer && u.tela.command">
+          <p class="hint" style="margin: 0">{{ t("等任务做完、在「渲染引擎」里停止引擎，再在终端里运行这条命令；装好后点「检查更新」，下一个任务就用新版本：") }}</p>
+          <div class="cmd-row"><code class="cmd">{{ u.tela.command }}</code><button class="btn small ghost" type="button" @click="copyCmd(u.tela.command)">{{ t("复制") }}</button></div>
+        </template>
+      </div>
 
       <div class="update-actions">
         <BusyButton class="btn small" :busy-label="t('检查中…')" :run="check">{{ t("检查更新") }}</BusyButton>

@@ -10,6 +10,8 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/settings"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 	"github.com/moyuwangzi/tela-workbench/internal/testutil"
+
+	"github.com/moyuwangzi/tela-workbench/internal/modeldirs"
 )
 
 // samplingMap is a Sampling as the Python code wrote it (None for what tela chooses).
@@ -122,7 +124,7 @@ func TestParityEngine(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	r := Rules{Models: models, Settings: settings.Store{DB: db}}
+	r := Rules{Models: modeldirs.Only(models), Settings: settings.Store{DB: db}}
 	for name, want := range f.LoraMode {
 		if got := r.LoraMode(name); got != want {
 			t.Errorf("LoraMode(%q) = %q, want %q", name, got, want)
@@ -130,6 +132,7 @@ func TestParityEngine(t *testing.T) {
 	}
 	av := roundTrip(r.Available()).(map[string]any)
 	av["models_dir"] = ""
+	delete(av, "comfy_dir") // not in the Python version
 	if !reflect.DeepEqual(av, f.Available) {
 		t.Errorf("Available\n got  %v\n want %v", av, f.Available)
 	}

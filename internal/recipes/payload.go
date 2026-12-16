@@ -181,6 +181,7 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 		if cn == "" {
 			return nil, apperr.User("model_patches 里没有 ControlNet 模型（%s）", controlNetName)
 		}
+		cn = pl.Rules.Models.Ref("model_patches", cn)
 		opts = append(opts, fmt.Sprintf("controlnet=%s:%s:0:%s", cn, media.G(cs[0]), media.G(cs[1])), "control="+ctl)
 		refList = images()
 		if sound == "keep" {

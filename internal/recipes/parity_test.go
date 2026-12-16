@@ -17,6 +17,8 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/settings"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 	"github.com/moyuwangzi/tela-workbench/internal/testutil"
+
+	"github.com/moyuwangzi/tela-workbench/internal/modeldirs"
 )
 
 type recipeCase struct {
@@ -111,7 +113,7 @@ func TestParityRecipes(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer db.Close()
-	pl := Planner{Rules: engine.Rules{Models: testutil.Models(t), Settings: settings.Store{DB: db}},
+	pl := Planner{Rules: engine.Rules{Models: modeldirs.Only(testutil.Models(t)), Settings: settings.Store{DB: db}},
 		Media: &media.Tools{Dir: filepath.Dir(ffmpeg)}, Refs: roots}
 	norm := strings.NewReplacer(roots.Uploads, "{u}", roots.Outputs, "{o}", roots.Derived, "{d}")
 	normalize := func(v any) any {

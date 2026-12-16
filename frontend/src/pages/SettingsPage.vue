@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// 设置: the render engine, model downloads, the AI that writes prompts, how to open the page, upload mode,
+// 设置: the render engine, the model folders, model downloads, the AI that writes prompts, how to open the page, upload mode,
 // the version and updates.
 import { ref } from "vue";
 import DownloadsPanel from "../components/settings/DownloadsPanel.vue";
 import EnginePanel from "../components/settings/EnginePanel.vue";
 import LlmPanel from "../components/settings/LlmPanel.vue";
+import ModelDirsPanel from "../components/settings/ModelDirsPanel.vue";
 import UpdatePanel from "../components/settings/UpdatePanel.vue";
 import { api, uploadSettings } from "../lib/api";
 import { checkupFails } from "../lib/checkup";
@@ -26,11 +27,12 @@ function setChunked() {
   <div class="page settings">
     <div class="page-head"><h1>{{ t("设置") }}</h1></div>
     <section class="panel checkup-link">
-      <div><h2>{{ t("体检") }}</h2>
-        <p class="hint" style="margin: 0">{{ t("显卡、tela、ffmpeg、模型、AI 是否都就绪；缺的大多能一键补上，也能下载诊断包。") }}</p></div>
-      <a class="btn" href="#/checkup">{{ checkupFails ? t("打开体检（{n} 项要处理）", { n: checkupFails }) : t("打开体检") }}</a>
+      <b>{{ t("体检") }}</b>
+      <span class="hint">{{ t("显卡、tela、ffmpeg、模型、AI 是否都就绪；缺的大多能一键补上，也能下载诊断包。") }}</span>
+      <a class="btn small" href="#/checkup">{{ checkupFails ? t("打开体检（{n} 项要处理）", { n: checkupFails }) : t("打开体检") }}</a>
     </section>
     <EnginePanel />
+    <ModelDirsPanel />
     <DownloadsPanel />
     <LlmPanel :access="access" />
     <section class="panel">

@@ -4,6 +4,8 @@ import (
 	"io/fs"
 	"path/filepath"
 	"strings"
+
+	"github.com/moyuwangzi/tela-workbench/internal/modeldirs"
 )
 
 // File is one model file of a starter set: where it goes, how big it is, and which names count as having it
@@ -45,6 +47,10 @@ var Groups = []Group{
 	{ID: "ref2va", Name: "全能参考、动作迁移、导演台的参考镜头（Ref2VA）", Files: []File{
 		{h3, "diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors", 20_970_000_000, []string{"minimax_h3_ref2va*"}},
 		{h3, "loras/pika_h3_flex_ref2va_v1_bf16.safetensors", 1_960_000_000, []string{"pika_h3_flex_ref2va*", "minimax_h3_ref2v_turbo*"}},
+	}},
+	{ID: "image", Name: "原生高清出图、改图（MiniMax-H3-Image）", Files: []File{
+		{"Comfy-Org/MiniMax-H3-Image", "diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors", 20_980_000_000, []string{"minimax_h3_image*"}},
+		{"Comfy-Org/MiniMax-H3-Image", "vae/minimax_h3_image_vae_fp16.safetensors", 1_170_000_000, []string{"*h3_image_vae*"}},
 	}},
 	{ID: "relayvsr", Name: "模型放大（RelayVSR 2×）", Files: []File{
 		{"Comfy-Org/RelayVSR", "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors", 5_160_000_000, []string{"relayvsr_x2*"}},
@@ -88,13 +94,19 @@ func findIn(dir string, globs []string) string {
 	return found
 }
 
-// GroupStates looks for every group's files under the model root.
-func GroupStates(models string) []GroupState {
+// GroupStates looks for every group's files under the model roots (the main folder first).
+func GroupStates(dirs modeldirs.Dirs) []GroupState {
+	roots := dirs.Roots()
 	out := make([]GroupState, 0, len(Groups))
 	for _, g := range Groups {
 		gs := GroupState{Group: g, Complete: true}
 		for _, f := range g.Files {
-			fsx := FileState{File: f, URL: f.URL(), Found: findIn(filepath.Join(models, f.Folder()), f.Alts)}
+			fsx := FileState{File: f, URL: f.URL()}
+			for _, root := range roots {
+				if fsx.Found = findIn(filepath.Join(root, f.Folder()), f.Alts); fsx.Found != "" {
+					break
+				}
+			}
 			if fsx.Found == "" {
 				gs.Complete = false
 				gs.MissingBytes += f.Size

@@ -58,6 +58,7 @@ type Report struct {
 	Groups     []GroupState   `json:"groups"`
 	Counts     map[string]int `json:"counts"`
 	ModelsDir  string         `json:"models_dir"`
+	ComfyDir   string         `json:"comfy_dir"` // the ComfyUI models folder read too, "" if none
 	ModelsFree int64          `json:"models_free"`
 	Time       float64        `json:"time"`
 	Jobs       []JobState     `json:"jobs"`
@@ -110,8 +111,8 @@ func (c *Checker) Run(ctx context.Context) (Report, []byte) {
 		doctor = func(ctx context.Context) (*Doctor, []byte, error) { return RunDoctor(ctx, c.Cfg) }
 	}
 	d, raw, derr := doctor(ctx)
-	groups := GroupStates(c.Cfg.Models)
-	r := Report{Groups: groups, ModelsDir: c.Cfg.Models, ModelsFree: freeBytes(c.Cfg.Models),
+	groups := GroupStates(c.Rules.Models)
+	r := Report{Groups: groups, ModelsDir: c.Cfg.Models, ComfyDir: c.Rules.Models.Comfy(), ModelsFree: freeBytes(c.Cfg.Models),
 		Time: float64(time.Now().UnixNano()) / 1e9, Counts: map[string]int{}, Jobs: c.Jobs.States()}
 	r.Checks = []Check{
 		c.gpu(d, derr),
@@ -234,9 +235,16 @@ func (c *Checker) ffmpeg() Check {
 
 func (c *Checker) models(groups []GroupState) Check {
 	ch := Check{ID: "models", Title: "模型"}
-	if st, err := os.Stat(c.Cfg.Models); err != nil || !st.IsDir() {
+	comfy := c.Rules.Models.Comfy()
+	looked := fmt.Sprintf("在找：%s", c.Cfg.Models)
+	if comfy != "" {
+		looked = fmt.Sprintf("在找：%s 和 ComfyUI 的 %s", c.Cfg.Models, comfy)
+	}
+	elsewhere := Fix{Kind: "page", Label: "已经有 ComfyUI 的模型：去「设置 › 模型文件夹」选它", URL: "/settings"}
+	if st, err := os.Stat(c.Cfg.Models); (err != nil || !st.IsDir()) && comfy == "" {
 		ch.Status = Fail
-		ch.Detail = fmt.Sprintf("模型目录 %s 还不存在：下面的「下载」会自动建好；已经有模型的话，在 local.env 里用 TELA_MODELS 指向它", c.Cfg.Models)
+		ch.Detail = fmt.Sprintf("模型目录 %s 还不存在：下面的「下载」会自动建好", c.Cfg.Models)
+		ch.Fixes = []Fix{elsewhere}
 		return ch
 	}
 	avail := c.Rules.Available()
@@ -249,11 +257,17 @@ func (c *Checker) models(groups []GroupState) Check {
 	base := groups[0]
 	switch {
 	case !base.Complete:
-		ch.Status, ch.Detail = Fail, "缺少必需的文本编码器或 VAE：在下面下载「必需」这一组"
+		ch.Status, ch.Detail, ch.Fixes = Fail, "缺少必需的文本编码器或 VAE：在下面下载「必需」这一组", []Fix{elsewhere}
 	case video == 0:
-		ch.Status, ch.Detail = Fail, "还没有视频基模：在下面下载「FL2VA」这一组"
+		ch.Status, ch.Detail, ch.Fixes = Fail, "还没有视频基模：在下面下载「FL2VA」这一组", []Fix{elsewhere}
 	default:
 		ch.Status, ch.Detail = OK, fmt.Sprintf("%d 个基模、%d 个 LoRA，在 %s", len(avail.Checkpoints), len(avail.Loras), c.Cfg.Models)
+		if comfy != "" {
+			ch.Detail = fmt.Sprintf("%d 个基模、%d 个 LoRA，在 %s 和 %s", len(avail.Checkpoints), len(avail.Loras), c.Cfg.Models, comfy)
+		}
+	}
+	if ch.Status == Fail {
+		ch.Lines = []string{looked}
 	}
 	return ch
 }
@@ -306,6 +320,29 @@ func pickSlot(slot string, avail engine.Available) (string, string) {
 
 var slotTitle = map[string]string{"fl2va": "FL2VA", "ref2va": "Ref2VA", "image": "出图"}
 
+// pickImage is the image model for an empty 出图 slot: the official MiniMax-H3-Image first, else another
+// H3-Image, else Ideogram; "" when none is installed.
+func pickImage(avail engine.Available) string {
+	var h3, other string
+	for _, c := range avail.Checkpoints {
+		switch base := strings.ToLower(filepath.Base(c)); {
+		case engine.RoleOf(c) != "image":
+		case base == "minimax_h3_image_pruned_int8_convrot.safetensors":
+			return c
+		case strings.Contains(base, "h3_image") || strings.Contains(base, "h3-image"):
+			if h3 == "" {
+				h3 = c
+			}
+		case other == "":
+			other = c
+		}
+	}
+	if h3 != "" {
+		return h3
+	}
+	return other
+}
+
 func (c *Checker) engineSlots() Check {
 	ch := Check{ID: "engine", Title: "渲染引擎设置"}
 	avail := c.Rules.Available()
@@ -326,9 +363,13 @@ func (c *Checker) engineSlots() Check {
 			fixable = true
 		}
 	}
+	imageOnly := false
 	if im := eng["image"]; im.Checkpoint != "" && !slotUsable("image", im, avail) {
 		ch.Lines = append(ch.Lines, fmt.Sprintf("出图栏选的 %s 不在模型目录里（留空就跟着视频栏走）", im.Checkpoint))
 		fixable = true
+	} else if im.Checkpoint == "" && pickImage(avail) != "" {
+		ch.Lines = append(ch.Lines, fmt.Sprintf("装了出图模型 %s，但出图栏还没选：改图用不了", filepath.Base(pickImage(avail))))
+		fixable, imageOnly = true, len(ch.Lines) == 1
 	}
 	switch {
 	case len(ch.Lines) == 0:
@@ -336,6 +377,8 @@ func (c *Checker) engineSlots() Check {
 		ch.Detail = fmt.Sprintf("FL2VA：%s；Ref2VA：%s", filepath.Base(eng["fl2va"].Checkpoint), filepath.Base(eng["ref2va"].Checkpoint))
 	case broken["fl2va"]:
 		ch.Status, ch.Detail = Fail, "大部分玩法用的 FL2VA 栏现在用不了"
+	case imageOnly:
+		ch.Status, ch.Detail = Warn, "出图栏还没选：改图用不了"
 	default:
 		ch.Status, ch.Detail = Warn, "有的栏位用不了，用到它的玩法会失败"
 	}
@@ -348,8 +391,8 @@ func (c *Checker) engineSlots() Check {
 	return ch
 }
 
-// FillEngine puts installed models into the video slots that cannot be used and clears an image slot whose
-// model is gone. It returns the slots it changed.
+// FillEngine puts installed models into the video slots that cannot be used, and an installed image model
+// into an empty 出图 slot (or one whose model is gone; none installed: cleared). It returns the slots it changed.
 func (c *Checker) FillEngine() ([]string, error) {
 	avail := c.Rules.Available()
 	eng := c.Rules.Engine()
@@ -365,8 +408,13 @@ func (c *Checker) FillEngine() ([]string, error) {
 		}
 	}
 	if im := eng["image"]; im.Checkpoint != "" && !slotUsable("image", im, avail) {
-		changes["image"] = &settings.Slot{Checkpoint: "", Lora: "none"}
+		changes["image"] = &settings.Slot{Checkpoint: pickImage(avail), Lora: "none"}
 		changed = append(changed, "image")
+	} else if im.Checkpoint == "" {
+		if ck := pickImage(avail); ck != "" {
+			changes["image"] = &settings.Slot{Checkpoint: ck, Lora: "none"}
+			changed = append(changed, "image")
+		}
 	}
 	if len(changes) == 0 {
 		return nil, nil

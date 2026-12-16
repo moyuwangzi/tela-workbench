@@ -34,6 +34,7 @@ func newTestServer(t *testing.T) client {
 	}
 	root := t.TempDir()
 	t.Setenv("TELA_MODELS", testutil.Models(t))
+	t.Setenv("COMFYUI_MODELS", "off")          // never this machine's ~/ComfyUI
 	t.Setenv("TELA_URL", "http://127.0.0.1:9") // nothing listens: the engine is "stopped"
 	t.Setenv("TELA_FFMPEG_DIR", filepath.Dir(ffmpeg))
 	cfg, err := config.Load(root)
@@ -322,7 +323,7 @@ func TestCheckupEndpoints(t *testing.T) {
 		}
 		Counts map[string]int
 	}
-	if code := c.do("GET", "/api/checkup?fresh=1", nil, &rep); code != 200 || len(rep.Checks) != 9 || len(rep.Groups) != 4 {
+	if code := c.do("GET", "/api/checkup?fresh=1", nil, &rep); code != 200 || len(rep.Checks) != 9 || len(rep.Groups) != 5 {
 		t.Fatalf("report: %d %+v", code, rep)
 	}
 	var out map[string]any
@@ -352,10 +353,17 @@ func TestUpdateEndpoints(t *testing.T) {
 		if !strings.HasPrefix(r.Header.Get("User-Agent"), "tela-workbench/") {
 			t.Errorf("user agent %q", r.Header.Get("User-Agent"))
 		}
+		if strings.Contains(r.URL.Path, "/repos/sfumato-ai/tela/") {
+			w.Write([]byte(`{"tag_name":"v0.5.22","html_url":"https://example.org/tela","assets":[]}`))
+			return
+		}
 		w.Write([]byte(`{"tag_name":"v0.2.0","name":"v0.2.0","body":"- new things","html_url":"https://example.org/r","assets":[]}`))
 	}))
 	defer gh.Close()
 	t.Setenv("WORKBENCH_UPDATE_API", gh.URL)
+	fake := filepath.Join(t.TempDir(), "tela.sh") // stands in for tela: only --version is asked
+	os.WriteFile(fake, []byte("#!/bin/sh\necho 'tela 0.5.20 (cu134)'\n"), 0o755)
+	t.Setenv("TELA_WRAPPER", fake)
 	c := newTestServer(t)
 	var u struct {
 		Current string
@@ -364,10 +372,17 @@ func TestUpdateEndpoints(t *testing.T) {
 		Problem string
 		Auto    bool
 		Checked float64
+		Tela    struct {
+			Current, Latest, Command string
+			Newer                    bool
+		}
 	}
 	// a source build: told so, never offered the install
 	if code := c.do("GET", "/api/update?check=1", nil, &u); code != 200 || u.Release == nil || u.Release.Tag != "v0.2.0" || u.Newer {
 		t.Fatalf("check: %d %+v", code, u)
+	}
+	if u.Tela.Current != "v0.5.20" || u.Tela.Latest != "v0.5.22" || !u.Tela.Newer {
+		t.Errorf("tela: %+v", u.Tela)
 	}
 	var out map[string]any
 	if code := c.do("POST", "/api/update", map[string]any{"action": "install"}, &out); code != 422 {

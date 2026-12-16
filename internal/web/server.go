@@ -78,13 +78,15 @@ type Server struct {
 	stop      context.CancelFunc
 	checkup   checkupCache
 	update    updateState
+	telaVer   telaVersion
 }
 
 // New wires the services of one install.
 func New(cfg *config.Config, db *store.DB, runner Runner) *Server {
 	tools := &media.Tools{Dir: cfg.FFmpegDir, Managed: cfg.FFmpegManaged(), SIF: cfg.SIF, ContainerOK: cfg.ContainerOK}
 	set := settings.Store{DB: db}
-	rules := engine.Rules{Models: cfg.Models, Settings: set}
+	cfg.ComfySetting = set.ComfyDirFunc()
+	rules := engine.Rules{Models: cfg.ModelDirs(), Settings: set}
 	roots := refs.Roots{Uploads: cfg.Uploads, Outputs: cfg.Outputs, Derived: cfg.Derived}
 	planner := recipes.Planner{Rules: rules, Media: tools, Refs: roots}
 	var kick func()

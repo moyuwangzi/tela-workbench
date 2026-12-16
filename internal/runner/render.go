@@ -242,7 +242,7 @@ func (r *Runner) upscale(ctx context.Context, j *model.Job) error {
 		return err
 	}
 	cmd := config.Pinned(r.Cfg.CPUs, []string{py, script,
-		filepath.Join(r.Cfg.Models, "upscale_models", name), src, out, "--scale", media.G(scale)})
+		r.upscaleModel(name), src, out, "--scale", media.G(scale)})
 	c := exec.CommandContext(ctx, cmd[0], cmd[1:]...)
 	c.Env = config.ChildEnv(r.Cfg.CPUs)
 	var stderr strings.Builder
@@ -303,7 +303,7 @@ func (r *Runner) upscaleScript() (string, error) {
 
 // telaUpscale runs tela's own upscalers (SeedVR2 / RelayVSR); keeps fps and audio.
 func (r *Runner) telaUpscale(ctx context.Context, j *model.Job, alias, name, src, out string) error {
-	r.stage(j, "放大中（"+media.Upscalers{Models: r.Cfg.Models}.Info(name).Label+"）")
+	r.stage(j, "放大中（"+media.Upscalers{Models: r.Cfg.ModelDirs()}.Info(name).Label+"）")
 	if why := r.Cfg.TelaProblem(); why != "" {
 		return apperr.User("放大失败：%s", why)
 	}
@@ -351,4 +351,12 @@ func (r *Runner) telaUpscale(ctx context.Context, j *model.Job, alias, name, src
 	j.TelaRequest = map[string]any{"upscaler": alias, "source": j.Params.Str("upscale_src")}
 	j.Output = filepath.Base(out)
 	return nil
+}
+
+// upscaleModel is the full path of an upscale_models/ file, in whichever model folder has it.
+func (r *Runner) upscaleModel(name string) string {
+	if p := r.Cfg.ModelDirs().Find("upscale_models", name); p != "" {
+		return p
+	}
+	return filepath.Join(r.Cfg.Models, "upscale_models", name)
 }

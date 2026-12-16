@@ -113,10 +113,26 @@ func TestTelaCommand(t *testing.T) {
 		t.Errorf("binary there: %q", p)
 	}
 	c.Container = true
-	want := "apptainer exec --nv -B /m --env TELA_MODELS=/m " + c.SIF + " " + bin + " render"
+	c.ComfyEnv = "off"
+	want := "apptainer exec --nv -B /m --env TELA_MODELS=/m --env COMFYUI_MODELS=off " + c.SIF + " " + bin + " render"
 	if got := strings.Join(c.TelaCommand("render"), " "); got != want {
 		t.Errorf("container: %q", got)
 	}
+	comfy := filepath.Join(t.TempDir(), "ComfyUI")
+	os.MkdirAll(filepath.Join(comfy, "models", "loras"), 0o755)
+	c.ComfyEnv = comfy // a ComfyUI folder: its models/ is meant
+	want = "apptainer exec --nv -B /m --env TELA_MODELS=/m -B " + comfy + "/models --env COMFYUI_MODELS=" + comfy + "/models " + c.SIF + " " + bin + " render"
+	if got := strings.Join(c.TelaCommand("render"), " "); got != want {
+		t.Errorf("container with ComfyUI: %q", got)
+	}
+	if env := strings.Join(c.TelaVars(), " "); !strings.Contains(env, "COMFYUI_MODELS="+comfy+"/models") {
+		t.Errorf("tela env: %q", env)
+	}
+	c.ComfySetting = func() string { return "off" } // the page turns it off
+	if env := strings.Join(c.TelaVars(), " "); !strings.Contains(env, "COMFYUI_MODELS=off") {
+		t.Errorf("tela env, off in the page: %q", env)
+	}
+	c.ComfySetting, c.ComfyEnv = nil, "off"
 	c.TelaWrapper = "/w.sh"
 	if got := strings.Join(c.TelaCommand("serve"), " "); got != "/w.sh serve" || c.TelaProblem() != "" {
 		t.Errorf("wrapper: %q", got)

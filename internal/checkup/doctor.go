@@ -52,7 +52,7 @@ func RunDoctor(ctx context.Context, cfg *config.Config) (d *Doctor, raw []byte, 
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	cmd := cfg.TelaCommand("doctor", "--json", "--models", cfg.Models)
+	cmd := cfg.TelaCommand("doctor", "--json") // TELA_MODELS and COMFYUI_MODELS come with TelaEnv (--models would hide the ComfyUI folder)
 	c := exec.CommandContext(ctx, cmd[0], cmd[1:]...)
 	c.Env = cfg.TelaEnv()
 	var stdout, stderr bytes.Buffer

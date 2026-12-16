@@ -122,7 +122,8 @@ onBeforeUnmount(() => {
       <a v-for="[id, name, icon] in PAGES" :key="id" :href="`#/${id}`" :data-route="id" :class="{ on: section === id }"
         :aria-current="section === id ? 'page' : undefined"><svg viewBox="0 0 24 24" v-html="icon"></svg><span>{{ name }}</span><i
           v-if="id === 'settings' && checkupFails" class="rail-dot" :title="t('体检：{n} 项要处理', { n: checkupFails })"></i><i
-          v-else-if="id === 'settings' && updateInfo?.newer && !updateInfo.problem" class="rail-dot new" :title="t('有新版本 {v}', { v: updateInfo.release?.tag || '' })"></i></a>
+          v-else-if="id === 'settings' && ((updateInfo?.newer && !updateInfo.problem) || updateInfo?.tela?.newer)" class="rail-dot new"
+          :title="updateInfo?.newer ? t('有新版本 {v}', { v: updateInfo.release?.tag || '' }) : t('tela 有新版本 {v}', { v: updateInfo?.tela?.latest || '' })"></i></a>
       <div class="rail-foot">
         <button class="theme" type="button" aria-haspopup="menu" aria-expanded="false"
           :title="`${t('主题')}: ${themeInfo.name}`" :aria-label="`${t('主题')}: ${themeInfo.name}`" @click="themeMenu">

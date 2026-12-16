@@ -3,7 +3,6 @@ package runner
 import (
 	"context"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -133,7 +132,7 @@ func lastLine(s string) string {
 func (r *Runner) manualPair() (string, engine.Pair) {
 	last := r.Settings.Loaded()
 	if last.Checkpoint != "" {
-		if st, err := os.Stat(filepath.Join(r.Cfg.Models, "diffusion_models", last.Checkpoint)); err == nil && !st.IsDir() {
+		if st, err := os.Stat(r.Cfg.ModelDirs().Find("diffusion_models", last.Checkpoint)); err == nil && !st.IsDir() {
 			return last.Slot, engine.Pair{Checkpoint: last.Checkpoint, Lora: last.Lora, Styles: last.Styles}
 		}
 	}

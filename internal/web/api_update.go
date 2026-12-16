@@ -23,6 +23,7 @@ type updateSaved struct {
 	Checked float64         `json:"checked"`
 	Release *update.Release `json:"release"`
 	Error   string          `json:"error"`
+	Tela    *update.Release `json:"tela"` // tela's latest release (sfumato-ai/tela)
 }
 
 // updateState is the install running in the background.
@@ -48,7 +49,9 @@ func (s *Server) checkRelease(ctx context.Context) updateSaved {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
-	rel, err := update.Latest(ctx, &http.Client{Timeout: 20 * time.Second}, s.userAgent())
+	client := &http.Client{Timeout: 20 * time.Second}
+	rel, err := update.Latest(ctx, client, s.userAgent())
+	telaRel, telaErr := update.LatestOf(ctx, client, s.userAgent(), telaRepo)
 	var st updateSaved
 	s.DB.UpdateSetting(keyUpdate, &st, func(bool) error {
 		st.Checked = float64(time.Now().Unix())
@@ -57,6 +60,9 @@ func (s *Server) checkRelease(ctx context.Context) updateSaved {
 			st.Error = err.Error()
 		} else {
 			st.Release = rel
+		}
+		if telaErr == nil {
+			st.Tela = telaRel
 		}
 		return nil
 	})
@@ -80,6 +86,7 @@ func (s *Server) updateView(st updateSaved) map[string]any {
 	for _, j := range s.update.jobs.States() {
 		out["job"] = j
 	}
+	out["tela"] = s.telaView(st.Tela)
 	return out
 }
 
@@ -90,6 +97,7 @@ func (s *Server) updateInfo(r *http.Request) (any, error) {
 	age := time.Since(time.Unix(int64(st.Checked), 0))
 	switch {
 	case r.URL.Query().Get("check") == "1" && age > 10*time.Second:
+		s.forgetTela() // tela may have been updated by hand since
 		st = s.checkRelease(r.Context())
 	case r.URL.Query().Get("check") != "1" && s.Cfg.UpdateCheck && !st.Off && age > 24*time.Hour:
 		st = s.checkRelease(r.Context())

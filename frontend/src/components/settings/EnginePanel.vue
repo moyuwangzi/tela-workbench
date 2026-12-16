@@ -27,7 +27,8 @@ const e = ref<any>(null);
 const error = ref("");
 const forms = reactive<Record<string, Form>>({});
 let timer: ReturnType<typeof setTimeout> | undefined;
-onBeforeUnmount(() => clearTimeout(timer));
+window.addEventListener("models-changed", load); // a ComfyUI folder chosen below: new models to list
+onBeforeUnmount(() => { clearTimeout(timer); window.removeEventListener("models-changed", load); });
 
 async function load() {
   clearTimeout(timer);
@@ -128,7 +129,7 @@ await load();
       <div class="engine-state"><i :class="['lamp', lamp]"></i><b>{{ stateText }}</b>
         <span v-if="e.gpu" class="hint">{{ e.gpu }}</span><span v-if="e.busy" class="hint">{{ t("{busy} 个任务在跑", { busy: e.busy }) }}</span></div>
       <p v-if="e.message" class="hint" style="margin: 0">{{ e.message }}</p>
-      <p v-if="!ck.length" class="error" style="margin: 0">{{ t("在模型目录 {dir} 的 diffusion_models/ 里没找到 MiniMax-H3 基模。模型放在别处的话，在 local.env 里用 TELA_MODELS 指定，再重启网页和引擎。",
+      <p v-if="!ck.length" class="error" style="margin: 0">{{ t("在模型目录 {dir} 的 diffusion_models/ 里没找到 MiniMax-H3 基模。已经有 ComfyUI 的模型的话，在下面的「模型文件夹」里选它的文件夹。",
         { dir: e.available.models_dir || "" }) }}</p>
       <div class="btn-row">
         <BusyButton v-if="e.state === 'stopped'" class="btn" :busy-label="t('启动引擎')" :run="() => act('start')">{{ t("启动引擎") }}</BusyButton>

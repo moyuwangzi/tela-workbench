@@ -77,6 +77,9 @@ func (m *Manager) loraPath(name string) string {
 	if filepath.IsAbs(name) {
 		return name
 	}
+	if p := m.Cfg.ModelDirs().Find("loras", name); p != "" {
+		return p
+	}
 	return filepath.Join(m.Cfg.Models, "loras", name)
 }
 
@@ -118,12 +121,29 @@ func findFirst(dir string, patterns ...string) string {
 	return ""
 }
 
+// findFirstIn is findFirst over sub/ of each root in turn.
+func findFirstIn(roots []string, sub string, patterns ...string) string {
+	for _, r := range roots {
+		if f := findFirst(filepath.Join(r, sub), patterns...); f != "" {
+			return f
+		}
+	}
+	return ""
+}
+
 // Args are the arguments of `tela serve` for a pair.
 func (m *Manager) Args(p Pair) []string {
 	ck := p.Checkpoint
 	// tela finds bare names only at the top of each model folder: one kept in a subfolder goes by full path
+	dirs := m.Cfg.ModelDirs()
 	if strings.Contains(ck, "/") && !filepath.IsAbs(ck) {
-		ck = filepath.Join(m.Cfg.Models, "diffusion_models", ck)
+		if p := dirs.Find("diffusion_models", ck); p != "" {
+			ck = p
+		} else {
+			ck = filepath.Join(m.Cfg.Models, "diffusion_models", ck)
+		}
+	} else {
+		ck = dirs.Ref("diffusion_models", ck) // only in the ComfyUI folder: by full path
 	}
 	args := []string{"serve", "--listen", "127.0.0.1:" + strconv.Itoa(m.Cfg.TelaPort), "--checkpoint", ck,
 		"--allow-local-paths", "--api-key-file", m.Cfg.TelaKeyFile}
@@ -146,10 +166,10 @@ func (m *Manager) Args(p Pair) []string {
 	// Ideogram 4.6 needs its own Qwen3-VL-8B text encoder and Flux.2 VAE; in a subfolder tela can't
 	// discover them, so name them (INT8 text encoder preferred)
 	if strings.Contains(strings.ToLower(p.Checkpoint), "ideogram") {
-		if te := findFirst(filepath.Join(m.Cfg.Models, "text_encoders"), "qwen3vl_8b*int8*.safetensors", "qwen3vl_8b*.safetensors"); te != "" {
+		if te := findFirstIn(dirs.Roots(), "text_encoders", "qwen3vl_8b*int8*.safetensors", "qwen3vl_8b*.safetensors"); te != "" {
 			run = append(run, "--text-encoder", te)
 		}
-		if vae := findFirst(filepath.Join(m.Cfg.Models, "vae"), "flux2-vae*.safetensors"); vae != "" {
+		if vae := findFirstIn(dirs.Roots(), "vae", "flux2-vae*.safetensors"); vae != "" {
 			run = append(run, "--vae", vae)
 		}
 	}

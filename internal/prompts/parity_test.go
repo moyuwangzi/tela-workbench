@@ -21,6 +21,8 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/settings"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 	"github.com/moyuwangzi/tela-workbench/internal/testutil"
+
+	"github.com/moyuwangzi/tela-workbench/internal/modeldirs"
 )
 
 // fakeLLM records every request and answers from a list (the last answer repeats).
@@ -181,7 +183,7 @@ func TestParityPrompts(t *testing.T) {
 	norm := strings.NewReplacer(roots.Uploads, "{u}", roots.Outputs, "{o}", roots.Derived, "{d}", guides, "{g}")
 	fake := &fakeLLM{norm: norm.Replace}
 	w := &Writer{LLM: fake, Guides: guides, Derived: roots.Derived,
-		Planner: recipes.Planner{Rules: engine.Rules{Models: testutil.Models(t), Settings: settings.Store{DB: db}},
+		Planner: recipes.Planner{Rules: engine.Rules{Models: modeldirs.Only(testutil.Models(t)), Settings: settings.Store{DB: db}},
 			Media: &media.Tools{Dir: filepath.Dir(ffmpeg)}, Refs: roots},
 		Library: func() (store.Library, error) { return lib, nil }}
 

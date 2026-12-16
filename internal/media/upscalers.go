@@ -2,12 +2,13 @@ package media
 
 import (
 	"encoding/json"
-	"io/fs"
 	"math"
 	"os"
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/moyuwangzi/tela-workbench/internal/modeldirs"
 )
 
 // Scales are the factors the upscale menu offers.
@@ -33,13 +34,12 @@ var telaUpscalers = []telaUpscaler{
 }
 
 // Upscalers lists what can upscale, best first.
-type Upscalers struct{ Models string }
+type Upscalers struct{ Models modeldirs.Dirs }
 
 func (u Upscalers) telaScales(files map[float64]string) []float64 {
-	dm := filepath.Join(u.Models, "diffusion_models")
 	have := map[float64]bool{}
 	for k, prefix := range files {
-		if m, _ := filepath.Glob(filepath.Join(dm, globEscape(prefix)+"*.safetensors")); len(m) > 0 {
+		if len(u.Models.Glob("diffusion_models", globEscape(prefix)+"*.safetensors")) > 0 {
 			have[k] = true
 		}
 	}
@@ -85,23 +85,15 @@ func (u Upscalers) List() []string {
 			out = append(out, t.id)
 		}
 	}
-	root := filepath.Join(u.Models, "upscale_models")
 	var found []string
-	filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil {
-			return nil
-		}
+	u.Models.Walk("upscale_models", func(rel, p string) {
 		ext := filepath.Ext(p)
 		if ext != ".safetensors" && ext != ".pth" && ext != ".pt" {
-			return nil
+			return
 		}
-		st, err := os.Stat(p) // follows links, like Path.stat
-		if err != nil || st.IsDir() || st.Size() == 0 {
-			return nil
+		if st, err := os.Stat(p); err == nil && !st.IsDir() && st.Size() > 0 { // follows links, like Path.stat
+			found = append(found, rel)
 		}
-		rel, _ := filepath.Rel(root, p)
-		found = append(found, rel)
-		return nil
 	})
 	sort.Strings(found)
 	return append(out, found...)

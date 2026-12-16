@@ -40,6 +40,7 @@ func setup(t *testing.T) (*Checker, *store.DB) {
 	t.Setenv("TELA_MODELS", filepath.Join(root, "models"))
 	t.Setenv("TELA_BIN", filepath.Join(root, "no-tela"))
 	t.Setenv("TELA_CONTAINER", "off")
+	t.Setenv("COMFYUI_MODELS", "off") // never this machine's ~/ComfyUI
 	t.Setenv("TELA_WRAPPER", "")
 	t.Setenv("TELA_FFMPEG_DIR", filepath.Join(root, "no-ffmpeg"))
 	t.Setenv("PATH", "")
@@ -54,7 +55,7 @@ func setup(t *testing.T) (*Checker, *store.DB) {
 	}
 	t.Cleanup(func() { db.Close() })
 	set := settings.Store{DB: db}
-	c := &Checker{Cfg: cfg, Rules: engine.Rules{Models: cfg.Models, Settings: set},
+	c := &Checker{Cfg: cfg, Rules: engine.Rules{Models: cfg.ModelDirs(), Settings: set},
 		Tools: &media.Tools{Dir: cfg.FFmpegDir, Managed: cfg.FFmpegManaged()}}
 	return c, db
 }
@@ -119,7 +120,7 @@ func TestInstalled(t *testing.T) {
 	if m["models"].Status != OK {
 		t.Errorf("models: %+v", m["models"])
 	}
-	gs := GroupStates(c.Cfg.Models)
+	gs := GroupStates(c.Cfg.ModelDirs())
 	if !gs[0].Complete || !gs[1].Complete || gs[2].Complete || gs[1].Files[0].Found != "sub/minimax_h3_fl2va_pruned_int8_convrot.safetensors" {
 		t.Errorf("groups: %+v", gs[:3])
 	}
@@ -332,5 +333,22 @@ func TestSessionLimitBatch(t *testing.T) {
 	t.Setenv("SLURM_MEM_PER_NODE", "16000")
 	if v := sessionLimit(); v != 16000<<20 {
 		t.Errorf("slurm: %d", v)
+	}
+}
+
+func TestPickImage(t *testing.T) {
+	ideo := "ideogram/ideogram_4.6_int8_convrot.safetensors"
+	if got := pickImage(engine.Available{Checkpoints: []string{ideo, "minimax_h3_fl2va_pruned_int8_convrot.safetensors"}}); got != ideo {
+		t.Errorf("only Ideogram: %q", got)
+	}
+	if got := pickImage(engine.Available{Checkpoints: []string{ideo, "x/minimax_h3_image_bf16.safetensors",
+		"minimax_h3_image_pruned_int8_convrot.safetensors"}}); got != "minimax_h3_image_pruned_int8_convrot.safetensors" {
+		t.Errorf("the official H3-Image first: %q", got)
+	}
+	if got := pickImage(engine.Available{Checkpoints: []string{ideo, "x/minimax_h3_image_bf16.safetensors"}}); got != "x/minimax_h3_image_bf16.safetensors" {
+		t.Errorf("H3-Image before Ideogram: %q", got)
+	}
+	if pickImage(engine.Available{Checkpoints: []string{"minimax_h3_fl2va_pruned_int8_convrot.safetensors"}}) != "" {
+		t.Error("no image model")
 	}
 }

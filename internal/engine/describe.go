@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"path/filepath"
 	"reflect"
 	"sort"
 	"strings"
@@ -115,13 +114,14 @@ type Available struct {
 	Roles       map[string]string `json:"roles"`
 	LoraModes   map[string]string `json:"lora_modes"`
 	ModelsDir   string            `json:"models_dir"`
+	ComfyDir    string            `json:"comfy_dir"` // the ComfyUI models folder read too, "" if none
 }
 
 // Available scans diffusion_models/ and loras/.
 func (r Rules) Available() Available {
 	scan := func(sub string) []string {
 		out := []string{}
-		walk(filepath.Join(r.Models, sub), func(rel string) {
+		r.Models.Walk(sub, func(rel, _ string) {
 			if strings.HasSuffix(rel, ".safetensors") && (reH3.MatchString(rel) || reIdeo.MatchString(rel)) && !reTextLora.MatchString(rel) {
 				out = append(out, rel)
 			}
@@ -130,7 +130,7 @@ func (r Rules) Available() Available {
 		return out
 	}
 	a := Available{Checkpoints: scan("diffusion_models"), Loras: scan("loras"), Roles: map[string]string{},
-		LoraModes: map[string]string{}, ModelsDir: r.Models}
+		LoraModes: map[string]string{}, ModelsDir: r.Models.Main, ComfyDir: r.Models.Comfy()}
 	for _, c := range a.Checkpoints {
 		a.Roles[c] = RoleOf(c)
 	}

@@ -42,7 +42,7 @@ agent 会照 [guide.md](guide.md) 先问清楚该你决定的事，再安装 tel
 
 双击后会在后台启动工作台，用默认浏览器打开 `http://127.0.0.1:7860/`，任务栏（或桌面右上角）出现托盘图标：打开工作台、看渲染和排队的数量、停止引擎释放显存、退出。Linux 上第一次运行还会在应用菜单里加上「Tela 片场」。
 
-作品和设置放在 `~/TelaWorkbench`（Windows 是 `C:\Users\<你>\TelaWorkbench`），和程序放在哪里无关。模型目录、端口等设置写在这个目录下的 `local.env`，可写的项见 `local.env.example`。
+作品和设置放在 `~/TelaWorkbench`（Windows 是 `C:\Users\<你>\TelaWorkbench`），和程序放在哪里无关。端口等设置写在这个目录下的 `local.env`，可写的项见 `local.env.example`。
 
 ## 从源码编译
 
@@ -64,15 +64,19 @@ bin/workbench                    # 启动并打开浏览器；数据放在源码
 
 ### 模型
 
-按 ComfyUI 的目录结构放在 `TELA_MODELS` 下（默认 `~/ComfyUI/models`）。可以只下一部分，缺什么就少什么功能。下面前四组在体检页能一键下载，其他的在「设置 › 下载模型」里贴 Hugging Face / Civitai 链接下载。
+可以只下一部分，缺什么就少什么功能。下表前五组在体检页能一键下载，其他的在「设置 › 下载模型」里贴 Hugging Face / Civitai 链接下载，工作台会自动放进对应的子文件夹。
+
+- **新下载的模型**放在 `~/.tela/models`（Windows 是 `C:\Users\<你>\.tela\models`）。想放别处，在 `local.env` 写 `TELA_MODELS=<目录>`。
+- **已经装过 ComfyUI**：不用重下，也不用移动。在「设置 › 模型文件夹」里选 ComfyUI 的文件夹，工作台和 tela 会一起读它的模型，只读、不改动。ComfyUI 在 `~/ComfyUI` 的话会自动找到。
+- **自己手动下载**时，按表里「文件」一栏的路径放，比如基模放 `diffusion_models/`、LoRA 放 `loras/`（和 ComfyUI 的 `models` 文件夹一样的结构）。
 
 | 功能 | 文件 | 来源（Hugging Face） |
 |---|---|---|
 | **必需**：文本编码器、视频/音频 VAE | `text_encoders/qwen3vl_32b_minimax_h3_int8_convrot`、`vae/minimax_h3_video_vae_int8_convrot`、`vae/minimax_h3_audio_vae_fp32` | `Comfy-Org/MiniMax-H3` |
 | 文生 / 图生 / 首尾帧 / 续拍 / 配音 | `diffusion_models/minimax_h3_fl2va_pruned_int8_convrot` + `loras/pika_h3_flex_fl2va_v1_bf16` | `Comfy-Org/MiniMax-H3` |
 | 全能参考 / 动作迁移 / 导演台 | `diffusion_models/minimax_h3_ref2va_pruned_int8_convrot` + `loras/pika_h3_flex_ref2va_v1_bf16` | `Comfy-Org/MiniMax-H3` |
+| 原生高清出图、改图 | `diffusion_models/minimax_h3_image_pruned_int8_convrot` + `vae/minimax_h3_image_vae_fp16` | `Comfy-Org/MiniMax-H3-Image` |
 | 模型放大 | `relayvsr_x2…` + `relayvsr_flash_vae_x2_fp32`；`seedvr2_{3b,7b}…` + `seedvr2_ema_vae_fp16` | `Comfy-Org/RelayVSR`、`Comfy-Org/SeedVR2` |
-| 原生高清出图、改图 | `diffusion_models/minimax_h3_image_pruned_int8_convrot` + `vae/ostris_h3_image_vae_fp16` | `Comfy-Org/MiniMax-H3-Image`、`ostris/ostris_h3_image_vae` |
 | Ideogram 4.6 出图、改图 | `diffusion_models/ideogram_4.6_int8_convrot`、`text_encoders/qwen3vl_8b_int8_convrot`、`vae/flux2-vae` | `ideogram-ai/Ideogram-4.6-dev-Comfy`（要登录并同意非商用许可） |
 | 视频换人 / 视频编辑 | `diffusion_models/viggle_remake_{swap,edit}_pruned_int8_convrot` | `Viggle/Viggle-Remake`（`int8/` 下） |
 | 结构控制 | `model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot` | `Comfy-Org/MiniMax-H3` |
@@ -107,9 +111,10 @@ bin/workbench                    # 启动并打开浏览器；数据放在源码
 ### 设置
 
 - **渲染引擎**：FL2VA 栏管文生、图生、首尾帧、续拍、配音；Ref2VA 栏管全能参考、动作迁移和带参考图的镜头；出图栏留空就跟着视频栏走。每栏选基模、加速 LoRA，可以叠加风格 / 角色 LoRA。换 LoRA 要重启引擎（十几秒到一分多钟）。
+- **模型文件夹**：看新下载的模型放在哪；选 ComfyUI 的文件夹，和 ComfyUI 共用模型。
 - **下载模型**：贴 Hugging Face / Civitai 链接，自动放进对应文件夹。要登录的在 `local.env` 写 `HF_TOKEN` / `CIVITAI_TOKEN`。
 - **上传方式**：经代理访问、上传大文件报 413 时打开「分块上传」。
-- **关于和更新**：有新版本时点「更新到 vX」，自动下载、替换程序并重启，作品和设置不动；旧版本保留，`workbench update --rollback` 可以退回。
+- **关于和更新**：有新版本时点「更新到 vX」，自动下载、替换程序并重启，作品和设置不动；旧版本保留，`workbench update --rollback` 可以退回。这里也显示 tela 的版本，tela 有新版本时给出更新命令。
 
 ### 命令行
 

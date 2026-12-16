@@ -3,10 +3,12 @@ import { ref } from "vue";
 import { api } from "./api";
 
 export interface Release { tag: string; name: string; notes: string; url: string; published: string }
+export interface TelaInfo { current: string; latest: string; url: string; newer: boolean; command: string }
 export interface Job { id: string; status: string; done: number; total: number; error: string }
 export interface UpdateInfo {
   current: string; release: Release | null; checked: number; error: string; auto: boolean; auto_allowed: boolean;
   newer: boolean; problem: string; job: Job | null; installed: string; restarting: boolean; source_build?: boolean;
+  tela?: TelaInfo;
 }
 
 export const updateInfo = ref<UpdateInfo | null>(null);

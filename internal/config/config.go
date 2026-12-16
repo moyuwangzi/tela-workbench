@@ -15,6 +15,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/moyuwangzi/tela-workbench/internal/modeldirs"
 	"github.com/moyuwangzi/tela-workbench/internal/osutil"
 )
 
@@ -51,9 +52,13 @@ type Config struct {
 	SIF         string
 	Container   bool   // run tela inside the Apptainer image
 	FFmpegDir   string // folder with ffmpeg and ffprobe; "" = use the image
-	Models      string
-	CPUs        string // taskset list for helper processes (upscaling); "" = every core
-	TelaCPUs    string // taskset list for tela serve
+	Models      string // TELA_MODELS: the main model folder (downloads go here)
+	ComfyEnv    string // COMFYUI_MODELS as given: a ComfyUI models folder read too, "off", or "" = discover
+	// ComfySetting reads the ComfyUI folder chosen in the page ("" = follow COMFYUI_MODELS, "off", or a
+	// folder); set once the database is open, nil before
+	ComfySetting func() string
+	CPUs         string // taskset list for helper processes (upscaling); "" = every core
+	TelaCPUs     string // taskset list for tela serve
 
 	UpscalePython string // Python with requirements-upscale.txt, for the upscale.py the runner writes out
 
@@ -125,11 +130,6 @@ func env(key, def string) string {
 		return strings.TrimSpace(v)
 	}
 	return def
-}
-
-func isDir(p string) bool {
-	st, err := os.Stat(p)
-	return err == nil && st.IsDir()
 }
 
 func isFile(p string) bool {
@@ -212,15 +212,8 @@ func Load(root string) (*Config, error) {
 		c.Container = err == nil && isFile(c.SIF)
 	}
 	c.FFmpegDir = ffmpegDir(c.FFmpegManaged())
-	c.Models = env("TELA_MODELS", "")
-	if c.Models == "" {
-		if comfy := filepath.Join(home, "ComfyUI/models"); isDir(comfy) {
-			c.Models = comfy
-		} else {
-			c.Models = filepath.Join(home, ".tela/models")
-		}
-	}
-	c.Models = ExpandHome(c.Models)
+	c.Models = ExpandHome(env("TELA_MODELS", filepath.Join(home, ".tela", "models"))) // tela's own default
+	c.ComfyEnv = env("COMFYUI_MODELS", "")
 	c.CPUs = env("WORKBENCH_CPUS", "")
 	c.TelaCPUs = env("TELA_CPUS", "")
 	c.UpscalePython = env("WORKBENCH_PYTHON", map[bool]string{false: "python3", true: "python"}[osutil.Windows])
@@ -303,7 +296,31 @@ func (c *Config) TelaEnv() []string {
 	if c.Container {
 		container = "on"
 	}
-	return append(os.Environ(), "TELA_BIN="+c.TelaBin, "TELA_SIF="+c.SIF, "TELA_CONTAINER="+container, "TELA_MODELS="+c.Models)
+	return append(os.Environ(), "TELA_BIN="+c.TelaBin, "TELA_SIF="+c.SIF, "TELA_CONTAINER="+container,
+		"TELA_MODELS="+c.Models, "COMFYUI_MODELS="+c.comfyForTela())
+}
+
+// Comfy is the ComfyUI models folder read besides the main one, and where that choice came from.
+func (c *Config) Comfy() modeldirs.Choice {
+	setting := ""
+	if c.ComfySetting != nil {
+		setting = c.ComfySetting()
+	}
+	return modeldirs.Resolve(setting, c.ComfyEnv)
+}
+
+// ModelDirs are the model roots: the main folder, then the ComfyUI one.
+func (c *Config) ModelDirs() modeldirs.Dirs {
+	return modeldirs.Dirs{Main: c.Models, Extra: func() string { return c.Comfy().Path }}
+}
+
+// comfyForTela is COMFYUI_MODELS for tela: the folder in use, or "off" so tela does not find another one
+// by itself that the page does not show.
+func (c *Config) comfyForTela() string {
+	if p := c.ModelDirs().Comfy(); p != "" {
+		return p
+	}
+	return "off"
 }
 
 // TelaVars is what TelaEnv adds to an environment (for helpers that start from ChildEnv).
@@ -317,7 +334,11 @@ func (c *Config) TelaCommand(args ...string) []string {
 	case c.TelaWrapper != "":
 		cmd = []string{c.TelaWrapper}
 	case c.Container:
-		cmd = []string{"apptainer", "exec", "--nv", "-B", c.Models, "--env", "TELA_MODELS=" + c.Models, c.SIF, c.TelaBin}
+		cmd = []string{"apptainer", "exec", "--nv", "-B", c.Models, "--env", "TELA_MODELS=" + c.Models}
+		if p := c.ModelDirs().Comfy(); p != "" {
+			cmd = append(cmd, "-B", p)
+		}
+		cmd = append(cmd, "--env", "COMFYUI_MODELS="+c.comfyForTela(), c.SIF, c.TelaBin)
 	default:
 		cmd = []string{c.TelaBin}
 	}

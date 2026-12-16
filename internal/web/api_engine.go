@@ -95,7 +95,7 @@ func (s *Server) status(r *http.Request) (any, error) {
 
 func (s *Server) recipes(*http.Request) (any, error) { return s.Planner.Public(), nil }
 
-func (s *Server) upscalers() media.Upscalers { return media.Upscalers{Models: s.Cfg.Models} }
+func (s *Server) upscalers() media.Upscalers { return media.Upscalers{Models: s.Cfg.ModelDirs()} }
 
 func (s *Server) engineInfo(r *http.Request) (any, error) {
 	out, err := s.engineStatus(r.Context())
