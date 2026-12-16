@@ -136,7 +136,7 @@ async function analyze() {
             <p v-if="!snds.length" class="hint" style="margin: 0">{{ kind === "actor"
               ? t("可选。几秒到十几秒清楚的说话声，镜头里会用这个音色说台词。") : t("可选。这个地方的环境声。") }}</p>
             <div v-for="it in snds" :key="it._k" class="entry-sound">
-              <audio :src="it.url" controls preload="none"></audio>
+              <audio :src="it.url" controls preload="metadata"></audio>
               <input v-model="it.label" class="label" maxlength="30" :placeholder="K.labelHint" :aria-label="t('这个文件的说明')" @input="save" />
               <button class="btn ghost icon" type="button" :title="t('去掉这段声音')" :aria-label="t('去掉这段声音')" @click="remove(it)"><Glyph name="x" /></button>
             </div>

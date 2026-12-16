@@ -10,6 +10,7 @@ export interface TakeCtx {
 
 <script setup lang="ts">
 // A "take": one render in any state, with what can be done with it.
+import { ask } from "../dialogs/confirm";
 import { computed, onBeforeUnmount, ref, watch } from "vue";
 import Glyph from "./Glyph.vue";
 import { api, errText } from "../lib/api";
@@ -100,8 +101,8 @@ const more = computed(() => {
     out.push([t("重新配音"), () => useIn("dub")]);
   }
   if (!props.ctx.compact) {
-    out.push([t("删除"), () => {
-      if (confirm(t("删除这个结果？文件会一起删掉。"))) act(() => api(`api/jobs/${j.id}`, { method: "DELETE" }), t("已删除"));
+    out.push([t("删除"), async () => {
+      if (await ask(t("删除这个结果？文件会一起删掉。"), t("删除"))) act(() => api(`api/jobs/${j.id}`, { method: "DELETE" }), t("已删除"));
     }]);
   }
   return out;
@@ -114,7 +115,7 @@ const moreMenu = (e: MouseEvent) => popMenu(e.currentTarget as HTMLElement, more
     <template v-if="job.status === 'done'">
       <div v-if="ctx.inViewer" class="frame">
         <img v-if="job.kind === 'image'" :src="job.url" :alt="job.title || t('图片')" loading="lazy" />
-        <video v-else :src="job.url" :poster="job.poster_url || ''" controls preload="none" playsinline></video>
+        <video v-else :src="job.url" :poster="job.poster_url || ''" controls preload="metadata" playsinline></video>
       </div>
       <div v-else class="frame zoomable" tabindex="0" role="button" :aria-label="t('放大查看{v}', { v: job.title ? t('：') + job.title : '' })"
         @click="zoom" @keydown.enter.space.prevent="zoom" @mouseenter="hover(true)" @mouseleave="hover(false)">

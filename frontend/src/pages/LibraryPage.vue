@@ -9,7 +9,7 @@ import RemoveButton from "../components/RemoveButton.vue";
 import SelectBar from "../components/SelectBar.vue";
 import Seg from "../components/Seg.vue";
 import { useSelection } from "../composables/selection";
-import { confirmDialog } from "../dialogs/confirm";
+import { ask, confirmDialog } from "../dialogs/confirm";
 import { openViewer } from "../dialogs/open";
 import { api, download, errText } from "../lib/api";
 import { ago, timecode } from "../lib/format";
@@ -46,7 +46,7 @@ const picked = () => jobs.jobs.filter((j) => sel.has(j.id));
 const open = (j: Job) => openViewer(j, { onReuse: (x) => { handoff.value = { type: "reuse", job: x }; router.push("/create"); } });
 
 async function removeOne(j: Job) {
-  if (!confirm(t("删除「{v}」？文件会一起删掉，无法恢复。", { v: j.title || j.id }))) return;
+  if (!(await ask(t("删除「{v}」？文件会一起删掉，无法恢复。", { v: j.title || j.id }), t("删除")))) return;
   try {
     await api(`api/jobs/${j.id}`, { method: "DELETE" });
     toast(t("已删除"));

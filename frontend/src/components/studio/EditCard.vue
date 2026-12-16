@@ -18,7 +18,7 @@ const url = props.card.url || srcUrl(props.card.src);
     <template #actions><button class="btn go" type="button" @click="emit('done')">{{ t("完成") }}</button></template>
     <div class="entry-edit" style="min-width: min(460px, 86vw)">
       <div v-if="card.type === 'image'" v-zoom="{ title: card.name, url, kind: 'image' }" class="frame" style="max-height: 46vh"><img :src="url" :alt="card.name" /></div>
-      <audio v-else :src="url" controls preload="none" style="width: 100%"></audio>
+      <audio v-else :src="url" controls preload="metadata" style="width: 100%"></audio>
       <div class="row">
         <div class="field" style="flex: 1"><label>{{ t("名字") }}</label><input v-model="card.name" maxlength="30" :aria-label="t('名字')" /></div>
         <div class="field"><label>{{ t("用途") }}</label>

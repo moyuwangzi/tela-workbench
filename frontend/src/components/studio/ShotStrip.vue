@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 分镜: the shots in order, joined by 切 / 接 / 续; click one to edit it, drag to reorder, tick several for
 // 批量二采 / 放大.
+import { ask } from "../../dialogs/confirm";
 import { watch } from "vue";
 import RemoveButton from "../RemoveButton.vue";
 import { LINK_NAME, useStudio } from "../../composables/studio";
@@ -27,12 +28,14 @@ function move(from: number, to: number) {
   if (!moveItem(doc.shots, from, to)) return;
   doc.shots[0].link = "cut";
 }
-function remove(id: string) {
-  const i = s.shotIndex(id);
+async function remove(id: string) {
+  let i = s.shotIndex(id);
   if (i < 0) return;
   const x = doc.shots[i];
   const n = s.shotJobs(id).length;
-  if (!confirm(t("删除第 {n} 镜「{v}」？", { n: i + 1, v: x.title || x.text || t("未命名") }) + (n ? t("\n已渲染的 {n} 条结果还会留在「作品」里。", { n }) : ""))) return;
+  if (!(await ask(t("删除第 {n} 镜「{v}」？", { n: i + 1, v: x.title || x.text || t("未命名") }) + (n ? t("\n已渲染的 {n} 条结果还会留在「作品」里。", { n }) : ""), t("删除")))) return;
+  i = s.shotIndex(id); // the strip may have changed while the question was open
+  if (i < 0) return;
   doc.shots.splice(i, 1);
   picked.delete(id);
   if (doc.shots[0]) doc.shots[0].link = "cut";

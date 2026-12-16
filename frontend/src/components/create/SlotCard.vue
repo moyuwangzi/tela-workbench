@@ -27,7 +27,7 @@ const emit = defineEmits<{ remove: []; move: [from: number, to: number] }>();
       <RemoveButton :label="slot.label" @remove="emit('remove')" />
     </div>
     <div v-else class="frame filled">
-      <audio :src="m.url" controls preload="none"></audio>
+      <audio :src="m.url" controls preload="metadata"></audio>
       <span v-if="m.duration" class="dur tc">{{ timecode(m.duration) }}</span>
       <RemoveButton :label="slot.label" @remove="emit('remove')" />
     </div>

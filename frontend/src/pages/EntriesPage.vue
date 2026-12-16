@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 演员 / 场景 / 道具 pages: click a card to edit it; × deletes it; drag to reorder.
+import { ask } from "../dialogs/confirm";
 import { ref } from "vue";
 import BusyButton from "../components/BusyButton.vue";
 import RemoveButton from "../components/RemoveButton.vue";
@@ -32,7 +33,7 @@ async function create() {
 
 async function remove(e: Entry) {
   const warn = e.used ? t("\n导演台里有 {used} 个镜头勾选了它，删除后这些镜头不再参考它。", { used: e.used }) : "";
-  if (!confirm(t("删除{name}「{name2}」？上传的图片和声音仍留在「素材」里。{warn}", { name: K.name, name2: e.name, warn }))) return;
+  if (!(await ask(t("删除{name}「{name2}」？上传的图片和声音仍留在「素材」里。{warn}", { name: K.name, name2: e.name, warn }), t("删除")))) return;
   try {
     await api(`api/library/${props.kind}/${e.id}`, { method: "DELETE" });
     list.value = list.value.filter((x) => x.id !== e.id);

@@ -8,5 +8,5 @@ defineProps<{ job: Job; cover?: boolean }>();
 <template>
   <img v-if="job.kind === 'image'" :src="job.url" :alt="job.title || t('图片')" loading="lazy" />
   <img v-else-if="cover" :src="job.poster_url || ''" :alt="job.title || t('视频')" loading="lazy" />
-  <video v-else :src="job.url" :poster="job.poster_url || ''" controls preload="none" playsinline></video>
+  <video v-else :src="job.url" :poster="job.poster_url || ''" controls preload="metadata" playsinline></video>
 </template>

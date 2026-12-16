@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 写提示词的 AI: saved providers, each with its own address, key, model, temperature and length.
+import { ask } from "../../dialogs/confirm";
 import { computed, nextTick, reactive, ref } from "vue";
 import BusyButton from "../BusyButton.vue";
 import { api, errText } from "../../lib/api";
@@ -104,7 +105,7 @@ async function clearKey() {
 }
 async function remove() {
   const pr = p.value;
-  if (!confirm(t("删除「{name}」？保存的地址和 key 都会删掉。", { name: pr.name }))) return;
+  if (!(await ask(t("删除「{name}」？保存的地址和 key 都会删掉。", { name: pr.name }), t("删除")))) return;
   try { await api(`api/settings/llm/${pr.id}`, { method: "DELETE" }); toast(t("已删除")); load(); }
   catch (e) { toast(errText(e), true); }
 }

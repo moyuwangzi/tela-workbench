@@ -9,7 +9,7 @@ import RemoveButton from "../components/RemoveButton.vue";
 import SelectBar from "../components/SelectBar.vue";
 import Seg from "../components/Seg.vue";
 import { useSelection } from "../composables/selection";
-import { confirmDialog } from "../dialogs/confirm";
+import { ask, confirmDialog } from "../dialogs/confirm";
 import { telaSpec } from "../dialogs/open";
 import { vZoom } from "../directives/zoom";
 import { api, download, errText } from "../lib/api";
@@ -54,8 +54,8 @@ const intercept = (it: UploadItem) => (e: MouseEvent) => {
 
 async function removeOne(it: UploadItem) {
   if (it.active) { toast(t("有排队中或正在渲染的任务在用它，等任务完成后再删"), true); return; }
-  if (used(it) && !confirm(t("「{v}」被{v2}用到。\n删除后这些作品的「复用参数」「对比原版」会缺这个素材，导演台的卡片会显示不出来。\n\n确定删除？",
-    { v: it.original || it.name, v2: useText(it) }))) return;
+  if (used(it) && !(await ask(t("「{v}」被{v2}用到。\n删除后这些作品的「复用参数」「对比原版」会缺这个素材，导演台的卡片会显示不出来。\n\n确定删除？",
+    { v: it.original || it.name, v2: useText(it) }), t("删除")))) return;
   try {
     const r = await api<{ deleted: string[]; bytes: number }>(`api/uploads/${encodeURIComponent(it.name)}`, { method: "DELETE" });
     forgetInDrafts(r.deleted);

@@ -1246,5 +1246,7 @@
 "ComfyUI 的模型文件夹": "Carpeta de modelos de ComfyUI",
 "新下载的模型默认放在这里。要换位置，在 local.env 里写 ": "Las descargas nuevas van aquí por defecto. Para cambiarla, escribe ",
 "填 ComfyUI 的文件夹或它的 models 文件夹都行。两边的模型一起用，同名的文件用主目录里的；工作台不会移动、改动或删除这里已有的文件。新下载的模型放哪个文件夹，在下面的「下载模型」里选。": "Sirve la carpeta de ComfyUI o su carpeta models. Se usan los modelos de las dos carpetas y, si un nombre está en ambas, gana el de la carpeta principal; el banco de trabajo nunca mueve, cambia ni borra los archivos que ya hay. Dónde van las descargas nuevas se elige abajo en «Descargar modelos».",
-"还没有 ComfyUI 的模型文件夹：先在「模型文件夹」里选它": "Todavía no hay carpeta de modelos de ComfyUI: elígela primero en «Carpetas de modelos»"
+"还没有 ComfyUI 的模型文件夹：先在「模型文件夹」里选它": "Todavía no hay carpeta de modelos de ComfyUI: elígela primero en «Carpetas de modelos»",
+"更新": "Actualizar",
+"移出": "Quitar"
 }

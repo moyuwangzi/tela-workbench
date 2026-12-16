@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // 本片素材: a file tree. 演员 / 场景 / 道具 hold entries imported from the shared library (only those can be
 // ticked in a shot's 出场); 其他 holds the film's own files: 配乐、画风参考、音效参考.
+import { ask } from "../../dialogs/confirm";
 import { reactive, ref } from "vue";
 import { AUDIO_ROLES, ROLE, useStudio } from "../../composables/studio";
 import { editEntry } from "../../dialogs/entries";
@@ -110,15 +111,15 @@ function entryClick(k: LibKind, e: Entry, ev: MouseEvent) {
   if (!e.items.length) { editLib(k, e); return; }
   if (entryOpen.has(e.id)) entryOpen.delete(e.id); else entryOpen.add(e.id);
 }
-function removeFromFilm(k: LibKind, e: Entry) {
+async function removeFromFilm(k: LibKind, e: Entry) {
   const n = s.shotsUsing(e.id);
-  if (n && !confirm(t("把「{name}」移出本片？有 {n} 个镜头勾选了它，这些镜头会不再参考它。\n资料库里的{v}本身不会删除。", { name: e.name, n, v: KIND[k].name }))) return;
+  if (n && !(await ask(t("把「{name}」移出本片？有 {n} 个镜头勾选了它，这些镜头会不再参考它。\n资料库里的{v}本身不会删除。", { name: e.name, n, v: KIND[k].name }), t("移出")))) return;
   doc.cast[k] = (doc.cast[k] || []).filter((id) => id !== e.id);
   doc.shots.forEach((x) => { x.refs = (x.refs || []).filter((r) => r.id !== e.id); });
 }
-function removeCard(c: Card) {
+async function removeCard(c: Card) {
   const n = doc.shots.filter((x) => x.cards.includes(c.id)).length;
-  if (!confirm(t("删除「{name}」？", { name: c.name }) + (n ? t("\n有 {n} 个镜头用到它，会一起去掉。", { n }) : "") + t("\n文件本身仍留在「素材」里。"))) return;
+  if (!(await ask(t("删除「{name}」？", { name: c.name }) + (n ? t("\n有 {n} 个镜头用到它，会一起去掉。", { n }) : "") + t("\n文件本身仍留在「素材」里。"), t("删除")))) return;
   doc.cards = doc.cards.filter((x) => x !== c);
   doc.shots.forEach((x) => { x.cards = x.cards.filter((id) => id !== c.id); });
   if (doc.music.card === c.id) doc.music.card = null;

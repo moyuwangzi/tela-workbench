@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // 关于和更新: this version, the latest release, its notes; install it in place and restart; the daily check.
+import { ask } from "../../dialogs/confirm";
 import { computed, onBeforeUnmount, ref } from "vue";
 import BusyButton from "../BusyButton.vue";
 import { api } from "../../lib/api";
@@ -58,7 +59,7 @@ async function poll() {
 
 async function install() {
   const rel = u.value?.release;
-  if (!rel || !confirm(t("更新到 {v}？下载后会替换程序文件，然后自动重启工作台（大约半分钟）。作品和设置都不受影响，旧版本会保留，可以退回。", { v: rel.tag }))) return;
+  if (!rel || !(await ask(t("更新到 {v}？下载后会替换程序文件，然后自动重启工作台（大约半分钟）。作品和设置都不受影响，旧版本会保留，可以退回。", { v: rel.tag }), t("更新"), "go"))) return;
   startedFrom = u.value!.current;
   updateInfo.value = await api<UpdateInfo>("api/update", { body: { action: "install" } });
   poll();

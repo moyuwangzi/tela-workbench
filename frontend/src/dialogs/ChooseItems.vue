@@ -31,7 +31,7 @@ const ok = () => emit("done", props.entry.items.filter((it) => picked.has(it.id)
           :aria-checked="picked.has(it.id) ? 'true' : 'false'" @click="toggle(it.id)" @keydown.enter.space.prevent="toggle(it.id)">
           <div class="frame">
             <img v-if="it.type === 'image'" :src="it.url" :alt="it.label || entry.name" />
-            <div v-else class="audio-tile"><span>♪</span><audio :src="it.url" controls preload="none" @click.stop></audio></div>
+            <div v-else class="audio-tile"><span>♪</span><audio :src="it.url" controls preload="metadata" @click.stop></audio></div>
             <button v-if="it.type === 'image'" class="zoom" type="button" :title="t('放大查看')" :aria-label="t('放大查看')"
               @click.stop="viewMaterial(it.label || entry.name, it.url, 'image')"><Glyph name="expand" /></button>
           </div>

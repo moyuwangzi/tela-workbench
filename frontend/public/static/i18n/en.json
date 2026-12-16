@@ -1246,5 +1246,7 @@
 "ComfyUI 的模型文件夹": "ComfyUI's model folder",
 "新下载的模型默认放在这里。要换位置，在 local.env 里写 ": "New downloads go here by default. To move it, write ",
 "填 ComfyUI 的文件夹或它的 models 文件夹都行。两边的模型一起用，同名的文件用主目录里的；工作台不会移动、改动或删除这里已有的文件。新下载的模型放哪个文件夹，在下面的「下载模型」里选。": "Either the ComfyUI folder or its models folder works. Models from both folders are used, and when a name exists in both the main folder's file wins; the workbench never moves, changes or deletes files already there. Where new downloads go is chosen under “Download models” below.",
-"还没有 ComfyUI 的模型文件夹：先在「模型文件夹」里选它": "There is no ComfyUI model folder yet: choose it under “Model folders” first"
+"还没有 ComfyUI 的模型文件夹：先在「模型文件夹」里选它": "There is no ComfyUI model folder yet: choose it under “Model folders” first",
+"更新": "Update",
+"移出": "Remove"
 }
