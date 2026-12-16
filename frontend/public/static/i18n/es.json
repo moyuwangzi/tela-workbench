@@ -1270,5 +1270,8 @@
 "2K 直出": "2K nativo",
 "直接按 2K 尺寸采样，不用放大。要很大的显存，用时也长很多；显存不够会失败，那就改用精细 + 模型放大": "Genera directamente a 2K, sin escalar. Necesita mucha VRAM y tarda bastante más; si se queda sin VRAM, usa Alta + escalado con modelo",
 "画面已经比二采的尺寸大了，不需要二采，可以用模型放大": "La imagen ya es más grande que la de un repaso: no hace falta, usa el escalado con modelo",
-"768p": "768p"
+"768p": "768p",
+"tela 现在能用哪些模型？": "¿Qué modelos puede usar tela ahora?",
+"tela 支持的基模和量化版本（默认 INT8，可选 4-bit）以它自己的列表为准，新版本会加新模型：": "Los modelos base y versiones cuantizadas que admite tela (INT8 por defecto, 4-bit opcional) están en su propia lista, y las versiones nuevas añaden más: ",
+"tela 的模型列表": "Lista de modelos de tela"
 }

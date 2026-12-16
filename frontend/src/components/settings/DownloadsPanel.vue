@@ -43,6 +43,9 @@ async function remove(x: Download) {
   try { await api(`api/downloads/${x.id}`, { method: "DELETE" }); load(); } catch (e) { toast(errText(e), true); }
 }
 
+// tela's own list of checkpoints (INT8 defaults, optional 4-bit)
+const TELA_MODELS_URL = "https://github.com/sfumato-ai/tela#checkpoints-int8-defaults--optional-4-bit";
+
 const gb = (n: number) => (n >= 2 ** 30 ? `${(n / 2 ** 30).toFixed(2)} GB` : `${(n / 2 ** 20).toFixed(0)} MB`);
 const mins = (s: number) => (s < 90 ? t("{n} 秒", { n: Math.max(1, Math.round(s)) }) : t("{n} 分钟", { n: Math.round(s / 60) }));
 function state(x: Download): string {
@@ -73,9 +76,13 @@ load();
         </select>
         <BusyButton ref="goBtn" class="btn go" type="submit" :busy-label="t('解析链接…')" :run="start">{{ t("下载") }}</BusyButton>
       </form>
-      <More :summary="t('要登录或同意许可的模型怎么办？')">{{ t("有些模型（比如 Ideogram 4.6）要先在 Hugging Face 网页上同意许可，Civitai 上有的要登录。同意以后，在 local.env 里写上 ")
-        }}<code>HF_TOKEN=…</code>{{ t(" 或 ") }}<code>CIVITAI_TOKEN=…</code>{{ t("，再重启网页。")
-        }}{{ t("现在：Hugging Face {v}，Civitai {v2}。", { v: d.hf_token ? t("已配置 token") : t("没有 token"), v2: d.civitai_token ? t("已配置 token") : t("没有 token") }) }}</More>
+      <div class="more-row">
+        <More :summary="t('要登录或同意许可的模型怎么办？')">{{ t("有些模型（比如 Ideogram 4.6）要先在 Hugging Face 网页上同意许可，Civitai 上有的要登录。同意以后，在 local.env 里写上 ")
+          }}<code>HF_TOKEN=…</code>{{ t(" 或 ") }}<code>CIVITAI_TOKEN=…</code>{{ t("，再重启网页。")
+          }}{{ t("现在：Hugging Face {v}，Civitai {v2}。", { v: d.hf_token ? t("已配置 token") : t("没有 token"), v2: d.civitai_token ? t("已配置 token") : t("没有 token") }) }}</More>
+        <More :summary="t('tela 现在能用哪些模型？')">{{ t("tela 支持的基模和量化版本（默认 INT8，可选 4-bit）以它自己的列表为准，新版本会加新模型：")
+          }}<a :href="TELA_MODELS_URL" target="_blank" rel="noopener">{{ t("tela 的模型列表") }} ↗</a></More>
+      </div>
       <div class="dl-list">
         <div v-for="x in d.items" :key="x.id" :class="['dl-row', x.status]">
           <div class="dl-name" :title="x.url">{{ x.folder ? `${x.folder}/${x.name || "…"}` : x.name || x.url }}</div>

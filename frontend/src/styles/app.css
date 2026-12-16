@@ -700,6 +700,9 @@ details.more summary::before { content: "?"; width: 18px; height: 18px; border-r
 details.more summary:hover { color: var(--paper); }
 details.more[open] summary { margin-bottom: 8px; }
 details.more p.hint { max-width: 72ch; }
+/* two side by side ("?" guides next to each other); the one opened gets the whole width for its text */
+.more-row { display: flex; flex-wrap: wrap; gap: 8px 22px; align-items: flex-start; }
+.more-row details.more[open] { flex: 1 1 100%; }
 /* 导演台 header: one row at laptop width */
 .studio-head { gap: 10px; }
 .studio-head input.title { width: 190px; }

@@ -1270,5 +1270,8 @@
 "2K 直出": "2K native",
 "直接按 2K 尺寸采样，不用放大。要很大的显存，用时也长很多；显存不够会失败，那就改用精细 + 模型放大": "Samples straight at 2K, no upscaling. Needs a lot of VRAM and takes much longer; if it runs out of VRAM, use Fine + model upscaling instead",
 "画面已经比二采的尺寸大了，不需要二采，可以用模型放大": "The frame is already larger than a refine pass renders: no refine needed, use model upscaling",
-"768p": "768p"
+"768p": "768p",
+"tela 现在能用哪些模型？": "Which models can tela use now?",
+"tela 支持的基模和量化版本（默认 INT8，可选 4-bit）以它自己的列表为准，新版本会加新模型：": "The checkpoints and quantized versions tela supports (INT8 by default, 4-bit optional) are listed by tela itself, and new versions add more: ",
+"tela 的模型列表": "tela's model list"
 }
