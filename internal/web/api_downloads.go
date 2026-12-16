@@ -1,6 +1,9 @@
 package web
 
-import "net/http"
+import (
+	"net/http"
+	"strings"
+)
 
 func (s *Server) downloadsList(*http.Request) (any, error) { return s.Downloads.Listing(), nil }
 
@@ -53,5 +56,34 @@ func (s *Server) downloadsTarget(r *http.Request) (any, error) {
 		return nil, err
 	}
 	s.forgetCheckup()
+	return s.Downloads.Listing(), nil
+}
+
+// downloadsTokens: POST /api/downloads/tokens {"hf": "…", "civitai": "…"} — saves the tokens typed into
+// 「设置 › 下载模型」; a key left out is kept, "" removes it. The answer says only whether each is set.
+func (s *Server) downloadsTokens(r *http.Request) (any, error) {
+	var req struct {
+		HF      *string `json:"hf"`
+		Civitai *string `json:"civitai"`
+	}
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	for _, f := range []struct {
+		v    *string
+		site string
+		save func(string) error
+	}{{req.HF, "Hugging Face", s.Rules.Settings.SetHFToken}, {req.Civitai, "Civitai", s.Rules.Settings.SetCivitaiToken}} {
+		if f.v == nil {
+			continue
+		}
+		v := strings.TrimSpace(*f.v)
+		if len(v) > 512 || strings.ContainsAny(v, " \t\r\n") {
+			return nil, invalid("%s 的 token 不对：应该是一串没有空格的字符", f.site)
+		}
+		if err := f.save(v); err != nil {
+			return nil, err
+		}
+	}
 	return s.Downloads.Listing(), nil
 }

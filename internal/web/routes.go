@@ -71,6 +71,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/downloads", s.api(s.downloadsList))
 	mux.HandleFunc("POST /api/downloads", s.api(s.downloadsStart))
 	mux.HandleFunc("POST /api/downloads/target", s.api(s.downloadsTarget))
+	mux.HandleFunc("POST /api/downloads/tokens", s.api(s.downloadsTokens))
 	mux.HandleFunc("DELETE /api/downloads/{tid}", s.api(s.downloadsCancel))
 
 	// 更新

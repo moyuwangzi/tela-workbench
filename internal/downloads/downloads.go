@@ -139,8 +139,11 @@ type Service struct {
 	Models string // the main model folder: downloads go here unless the page sends them to ComfyUI's
 	// Comfy is the ComfyUI models folder read too ("" = none); ToComfy says the page sends downloads there.
 	// The two folders have the same layout: only the root changes. nil = main folder only.
-	Comfy        func() string
-	ToComfy      func() bool
+	Comfy   func() string
+	ToComfy func() bool
+	// Tokens: what 「设置 › 下载模型」 saved, else HF_TOKEN / CIVITAI_TOKEN from local.env. Saved returns
+	// the page's (nil = none); Env holds local.env's.
+	Saved        func() (hf, civitai string)
 	HFToken      string
 	CivitaiToken string
 	HTTP         *http.Client // nil = a client with sensible timeouts
@@ -158,12 +161,38 @@ func (s *Service) client() *http.Client {
 		TLSHandshakeTimeout: 30 * time.Second}}
 }
 
+// tokens are the ones in use: the page's, else local.env's.
+func (s *Service) tokens() (hf, civitai string) {
+	if s.Saved != nil {
+		hf, civitai = s.Saved()
+	}
+	if hf == "" {
+		hf = s.HFToken
+	}
+	if civitai == "" {
+		civitai = s.CivitaiToken
+	}
+	return hf, civitai
+}
+
+// tokenFrom says where a site's token comes from: "page", "env" or "" (none).
+func tokenFrom(saved, env string) string {
+	switch {
+	case saved != "":
+		return "page"
+	case env != "":
+		return "env"
+	}
+	return ""
+}
+
 func (s *Service) token(host string) string {
+	hf, civitai := s.tokens()
 	switch {
 	case strings.HasSuffix(host, "huggingface.co"):
-		return s.HFToken
+		return hf
 	case strings.HasSuffix(host, "civitai.com"):
-		return s.CivitaiToken
+		return civitai
 	}
 	return ""
 }
@@ -387,16 +416,14 @@ func (s *Service) download(ctx context.Context, t *Task, tg target, chosen strin
 	defer resp.Body.Close()
 	switch {
 	case resp.StatusCode == 401 || resp.StatusCode == 403:
-		site, v := "Civitai", "CIVITAI_TOKEN"
+		site := "Civitai"
 		if strings.Contains(host, "huggingface") {
-			site, v = "Hugging Face", "HF_TOKEN"
+			site = "Hugging Face"
 		}
-		hint := ""
 		if tok != "" {
-			hint = "（已经带了 token，检查它有没有读取权限）"
+			return fail("%s 拒绝下载（HTTP %d）：已经带了 token，检查它有没有读取权限、有没有在模型页上同意许可", site, resp.StatusCode)
 		}
-		return fail("%s 拒绝下载（HTTP %d）：这个模型可能要先在网页上同意许可或登录，然后把 %s 写进 local.env 并重启网页%s",
-			site, resp.StatusCode, v, hint)
+		return fail("%s 拒绝下载（HTTP %d）：这个模型要先在网页上同意许可或登录，然后在下面填上 %s 的 token", site, resp.StatusCode, site)
 	case resp.StatusCode == 404:
 		return fail("文件不存在（HTTP 404），检查链接")
 	case resp.StatusCode != 200:
@@ -536,6 +563,11 @@ func (s *Service) Listing() map[string]any {
 	}
 	s.mu.Unlock()
 	sort.Slice(items, func(i, j int) bool { return items[i].Started > items[j].Started })
-	return map[string]any{"folders": folderMap(Folders), "hf_token": s.HFToken != "", "civitai_token": s.CivitaiToken != "",
+	var savedHF, savedCivitai string
+	if s.Saved != nil {
+		savedHF, savedCivitai = s.Saved()
+	}
+	return map[string]any{"folders": folderMap(Folders),
+		"hf_token": tokenFrom(savedHF, s.HFToken), "civitai_token": tokenFrom(savedCivitai, s.CivitaiToken),
 		"root": s.Root(), "main": s.Models, "comfy": s.comfy(), "to_comfy": s.Root() != s.Models, "items": items}
 }

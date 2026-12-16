@@ -152,7 +152,7 @@ func TestDownloads(t *testing.T) {
 	}
 
 	failures := map[string]string{
-		"hf://me/repo/gated.safetensors":         "Hugging Face 拒绝下载（HTTP 403）：这个模型可能要先在网页上同意许可或登录，然后把 HF_TOKEN 写进 local.env 并重启网页（已经带了 token，检查它有没有读取权限）",
+		"hf://me/repo/gated.safetensors":         "Hugging Face 拒绝下载（HTTP 403）：已经带了 token，检查它有没有读取权限、有没有在模型页上同意许可",
 		"hf://me/repo/missing.safetensors":       "文件不存在（HTTP 404），检查链接",
 		"hf://me/repo/readme.txt":                "「readme.txt」不是模型文件，只接受 .safetensors 和 .pth",
 		"hf://me/repo/mystery.safetensors":       "看不出「mystery.safetensors」该放哪个文件夹，在下载框旁边选一个再试",
@@ -220,8 +220,29 @@ func TestDownloads(t *testing.T) {
 	if !strings.HasPrefix(string(b), `{"diffusion_models":"基模","loras":"LoRA",`) {
 		t.Errorf("folders order: %s", b)
 	}
-	if l["hf_token"] != true || l["civitai_token"] != false {
+	if l["hf_token"] != "env" || l["civitai_token"] != "" {
 		t.Errorf("tokens: %v", l)
+	}
+}
+
+// A token typed into the page wins over local.env's; the listing says where each comes from, never the value.
+func TestSavedTokens(t *testing.T) {
+	s, rec, _ := fake(t)
+	s.Saved = func() (string, string) { return "hf-from-page", "civ-from-page" }
+	tk, err := s.Start(context.Background(), "hf://me/repo/loras/my_lora.safetensors", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	wait(t, s, tk.ID)
+	if got := rec.auth["huggingface.co/me/repo/resolve/main/loras/my_lora.safetensors"]; got != "Bearer hf-from-page" {
+		t.Errorf("huggingface.co got %q, want the page's token", got)
+	}
+	l := s.Listing()
+	if l["hf_token"] != "page" || l["civitai_token"] != "page" {
+		t.Errorf("tokens: %v %v", l["hf_token"], l["civitai_token"])
+	}
+	if b, _ := json.Marshal(l); strings.Contains(string(b), "from-page") || strings.Contains(string(b), "hf-secret") {
+		t.Errorf("the listing carries a token: %s", b)
 	}
 }
 

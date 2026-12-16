@@ -11,7 +11,7 @@
 - **先问再做**。下面第 1 节的问题，凡是用户没说清楚的都要问，不要自己假定路径。安装位置、模型目录、要下哪些模型，都是用户的决定。
 - **把问题一次问完**，用一条消息列出来，并给出推荐的默认值，方便用户直接回答「都按默认」。
 - **下载前说清楚大小和许可**。模型动辄 20 GB 一个，确认磁盘够、用户同意再下。要登录或同意许可的仓库（比如 Ideogram 4.6）由用户自己去网页同意。
-- **不碰密钥**。`HF_TOKEN`、`CIVITAI_TOKEN` 让用户自己写进 `local.env`；LLM 的 key 让用户在网页「设置」里填。不要在命令输出里打印它们，不要提交进 git。
+- **不碰密钥**。Hugging Face / Civitai 的 token 让用户在网页「设置 › 下载模型」里自己填（或自己写进 `local.env` 的 `HF_TOKEN`、`CIVITAI_TOKEN`）；LLM 的 key 让用户在网页「设置」里填。不要在命令输出里打印它们，不要提交进 git。
 - **不用 sudo、不改系统**，除非用户明确同意。装东西优先装在用户目录。
 - **共享机器上守规矩**：用户说了 CPU 核数或显卡的限制，就写进 `local.env`（`TELA_CPUS` / `WORKBENCH_CPUS`），不要超。
 - **测试只用测试数据**，测完删掉测试产生的作品，不动用户已有的东西。
@@ -171,7 +171,7 @@ hf download Comfy-Org/MiniMax-H3 diffusion_models/minimax_h3_ref2va_pruned_int8_
 # D H3-Image
 hf download Comfy-Org/MiniMax-H3-Image diffusion_models/minimax_h3_image_pruned_int8_convrot.safetensors --local-dir "$M"
 hf download ostris/ostris_h3_image_vae ostris_h3_image_vae_fp16.safetensors --local-dir "$M/vae"
-# E Ideogram 4.6（先让用户在网页上同意许可，并在 local.env 写 HF_TOKEN 或运行 hf auth login）
+# E Ideogram 4.6（先让用户在网页上同意许可，并在「设置 › 下载模型」里填 Hugging Face 的 token，或运行 hf auth login）
 hf download ideogram-ai/Ideogram-4.6-dev-Comfy diffusion_models/ideogram_4.6_int8_convrot.safetensors \
   text_encoders/qwen3vl_8b_int8_convrot.safetensors vae/flux2-vae.safetensors --local-dir "$M"
 # F Viggle Remake（文件在仓库的 int8/ 下，下完挪进 diffusion_models/）
@@ -378,4 +378,4 @@ bin/workbench queue                               # 队列里有几个任务
 | 换了 LoRA 第一条任务很慢 | 正常：tela 只在启动时加载 LoRA，要重启引擎 |
 | 显存不够 | 关掉别的 GPU 程序；或在设置里「释放显存」；放大和生成不会同时跑 |
 | AI 写提示词超时或返回空 | LLM 没连上（设置页「重新检测」），或思考型模型的输出长度不够 |
-| 下载 Ideogram 403 | 还没在 Hugging Face 网页上同意许可，或没配 `HF_TOKEN` |
+| 下载 Ideogram 403 | 还没在 Hugging Face 网页上同意许可，或没在「设置 › 下载模型」里填 token |

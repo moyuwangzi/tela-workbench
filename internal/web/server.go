@@ -88,6 +88,7 @@ func New(cfg *config.Config, db *store.DB, runner Runner) *Server {
 	cfg.ComfySetting = set.ComfyDirFunc()
 	rules := engine.Rules{Models: cfg.ModelDirs(), Settings: set}
 	dl := &downloads.Service{Models: cfg.Models, Comfy: rules.Models.Comfy, ToComfy: set.DownloadToComfy,
+		Saved:   func() (string, string) { return set.HFToken(), set.CivitaiToken() },
 		HFToken: cfg.HFToken, CivitaiToken: cfg.CivitaiToken}
 	roots := refs.Roots{Uploads: cfg.Uploads, Outputs: cfg.Outputs, Derived: cfg.Derived}
 	planner := recipes.Planner{Rules: rules, Media: tools, Refs: roots}

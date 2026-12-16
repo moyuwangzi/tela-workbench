@@ -9,7 +9,9 @@ import { t, tr } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
 
 interface Download { id: string; url: string; folder?: string; name?: string; status: string; bytes: number; total?: number; rate?: number; error?: string }
-interface Downloads { root: string; main: string; comfy: string; to_comfy: boolean; folders: Record<string, string>; items: Download[]; hf_token: boolean; civitai_token: boolean }
+interface Downloads { root: string; main: string; comfy: string; to_comfy: boolean; folders: Record<string, string>; items: Download[]; hf_token: TokenFrom; civitai_token: TokenFrom }
+// where a site's token comes from: typed in here, HF_TOKEN / CIVITAI_TOKEN in local.env, or none
+type TokenFrom = "page" | "env" | ""
 
 const d = ref<Downloads | null>(null);
 const url = ref("");
@@ -37,6 +39,20 @@ async function setTarget(to: "main" | "comfy") {
     d.value = { ...(await api<Downloads>("api/downloads/target", { body: { to } })), items };
   } catch (e) { toast(errText(e), true); }
 }
+// the two tokens: typed in, saved, and from then on only "saved" is shown (the page never gets them back)
+const SITES = [
+  { key: "hf", field: "hf_token", name: "Hugging Face", placeholder: "hf_…" },
+  { key: "civitai", field: "civitai_token", name: "Civitai", placeholder: t("Civitai 的 API key") },
+] as const;
+const typed = ref<Record<string, string>>({ hf: "", civitai: "" });
+async function saveToken(site: "hf" | "civitai", value: string) {
+  const items = d.value?.items || [];
+  d.value = { ...(await api<Downloads>("api/downloads/tokens", { body: { [site]: value } })), items };
+  typed.value[site] = "";
+  toast(value ? t("已保存") : t("已删除"));
+}
+const tokenState = (from: TokenFrom) => ({ page: t("已保存"), env: t("来自 local.env"), "": t("没有") })[from];
+
 window.addEventListener("models-changed", load); // a ComfyUI folder chosen or dropped above
 onBeforeUnmount(() => window.removeEventListener("models-changed", load));
 async function remove(x: Download) {
@@ -76,10 +92,24 @@ load();
         </select>
         <BusyButton ref="goBtn" class="btn go" type="submit" :busy-label="t('解析链接…')" :run="start">{{ t("下载") }}</BusyButton>
       </form>
+      <div class="dl-tokens">
+        <form v-for="x in SITES" :key="x.key" class="dl-token" @submit.prevent="(e) => (e.target as HTMLFormElement).querySelector('button')?.click()">
+          <span class="label">{{ x.name }} token</span>
+          <input v-model="typed[x.key]" type="password" autocomplete="off" spellcheck="false" :aria-label="t('{v} 的 token', { v: x.name })"
+            :placeholder="d[x.field] ? t('已保存（要换就重新填）') : x.placeholder" />
+          <BusyButton class="btn small" :disabled="!typed[x.key].trim()" :busy-label="t('保存中…')"
+            :run="() => saveToken(x.key, typed[x.key].trim())">{{ t("保存") }}</BusyButton>
+          <BusyButton v-if="d[x.field] === 'page'" class="btn small ghost" :busy-label="t('删除中…')" :run="() => saveToken(x.key, '')">{{ t("删除") }}</BusyButton>
+          <span :class="['hint', { ok: d[x.field] }]">{{ tokenState(d[x.field]) }}</span>
+        </form>
+      </div>
       <div class="more-row">
-        <More :summary="t('要登录或同意许可的模型怎么办？')">{{ t("有些模型（比如 Ideogram 4.6）要先在 Hugging Face 网页上同意许可，Civitai 上有的要登录。同意以后，在 local.env 里写上 ")
-          }}<code>HF_TOKEN=…</code>{{ t(" 或 ") }}<code>CIVITAI_TOKEN=…</code>{{ t("，再重启网页。")
-          }}{{ t("现在：Hugging Face {v}，Civitai {v2}。", { v: d.hf_token ? t("已配置 token") : t("没有 token"), v2: d.civitai_token ? t("已配置 token") : t("没有 token") }) }}</More>
+        <More :summary="t('怎么拿到这两个 token？')">{{ t("大部分模型不用 token。要先同意许可的（比如 Ideogram 4.6）或要登录才能下的，才需要。") }}<br />
+          <b>Hugging Face</b>{{ t("：登录后打开 ") }}<a href="https://huggingface.co/settings/tokens" target="_blank" rel="noopener">huggingface.co/settings/tokens</a>{{
+            t("，点「Create new token」，类型选「Read」，建好后复制 hf_ 开头的那串，填到上面。要先同意许可的模型，还得到那个模型的页面上点同意。") }}<br />
+          <b>Civitai</b>{{ t("：登录后打开 ") }}<a href="https://civitai.com/user/account" target="_blank" rel="noopener">civitai.com/user/account</a>{{
+            t("，翻到最下面的「API Keys」，点「Add API key」，起个名字，复制生成的那串，填到上面。") }}<br />
+          {{ t("token 只保存在这台电脑的工作台里，只在下载时发给对应的网站。也可以写在 local.env 的 HF_TOKEN / CIVITAI_TOKEN 里，这里填的优先。") }}</More>
         <More :summary="t('tela 现在能用哪些模型？')">{{ t("tela 支持的基模和量化版本（默认 INT8，可选 4-bit）以它自己的列表为准，新版本会加新模型：")
           }}<a :href="TELA_MODELS_URL" target="_blank" rel="noopener">{{ t("tela 的模型列表") }} ↗</a></More>
       </div>

@@ -751,6 +751,12 @@ label.check input[type="checkbox"] { width: 16px; height: 16px; accent-color: va
 /* 设置 → 下载模型 */
 .dl-form { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .dl-form select { max-width: 240px; }
+.dl-tokens { display: flex; flex-direction: column; gap: 8px; }
+.dl-token { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.dl-token .label { min-width: 11em; white-space: nowrap; }
+.dl-token input { flex: 1 1 260px; min-width: 0; max-width: 420px; }
+.dl-token .hint { font-size: 12.5px; }
+.dl-token .hint.ok { color: var(--ok); }
 .dl-list { display: flex; flex-direction: column; gap: 8px; }
 .dl-list:empty { display: none; }
 .dl-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center;
