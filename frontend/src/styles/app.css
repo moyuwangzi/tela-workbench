@@ -286,7 +286,10 @@ details.adv[open] summary { margin-bottom: 12px; }
 .tray-head h2 { flex: 1; }
 .takes { display: flex; flex-direction: column; gap: 14px; }
 .tray .takes { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; align-items: start; }
-.tray .take .frame { max-height: 340px; }
+/* 最近的结果: every card the same square, letterboxed in black, so portrait and landscape line up */
+.tray .take .frame { aspect-ratio: 1; max-height: none; }
+.tray .take .frame:not(.empty) { background: #000; }
+.tray .take .frame > img, .tray .take .frame > video { background: #000; }
 .tray .take .body { padding: 8px 9px 10px; }
 .takes > .empty-note { grid-column: 1 / -1; }
 
@@ -295,6 +298,9 @@ details.adv[open] summary { margin-bottom: 12px; }
 .take .acts { align-items: center; }
 .acts-tail { margin-left: auto; display: flex; gap: 2px; }
 .take .frame { aspect-ratio: var(--ar, 9/16); max-height: 460px; width: 100%; border-radius: 0; }
+/* the picture fills the frame whatever caps its height (a % height of an aspect-ratio box does not resolve,
+   so a tall video would overflow and its controls be cut off) */
+.take .frame > img, .take .frame > video { position: absolute; inset: 0; }
 .frame.zoomable { cursor: zoom-in; }
 .take .frame .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); pointer-events: none;
   width: 40px; height: 40px; border-radius: 50%; background: rgba(20, 21, 23, .6); color: var(--on-media);
