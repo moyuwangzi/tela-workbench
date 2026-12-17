@@ -338,11 +338,56 @@ func (c *Config) TelaCommand(args ...string) []string {
 		if p := c.ModelDirs().Comfy(); p != "" {
 			cmd = append(cmd, "-B", p)
 		}
+		for _, d := range c.ContainerBinds() { // upscaling reads and writes works directly
+			cmd = append(cmd, "-B", d)
+		}
 		cmd = append(cmd, "--env", "COMFYUI_MODELS="+c.comfyForTela(), c.SIF, c.TelaBin)
 	default:
 		cmd = []string{c.TelaBin}
 	}
 	return append(cmd, args...)
+}
+
+// ContainerBinds are the workbench's own folders a program in the Apptainer image must see: the works
+// folder and var/ (uploads, trimmed guides, frames), when they are outside the home folder, which Apptainer
+// mounts by itself (a works folder chosen in 设置 › 作品文件夹 is often elsewhere). Only folders that exist:
+// a missing one would stop the container.
+func (c *Config) ContainerBinds() []string {
+	home, _ := os.UserHomeDir()
+	if home != "" {
+		home = realPath(home)
+	}
+	var out []string
+	for _, d := range []string{c.Outputs, c.Var} {
+		if st, err := os.Stat(d); err != nil || !st.IsDir() {
+			continue
+		}
+		r := realPath(d)
+		if home != "" && inside(r, home) {
+			continue
+		}
+		dup := false
+		for _, o := range out {
+			dup = dup || inside(r, realPath(o))
+		}
+		if !dup {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+func realPath(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return filepath.Clean(p)
+}
+
+// inside: p is dir or below it.
+func inside(p, dir string) bool {
+	rel, err := filepath.Rel(dir, p)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
 // TelaProblem says why tela cannot be started with these settings, "" when nothing is missing.

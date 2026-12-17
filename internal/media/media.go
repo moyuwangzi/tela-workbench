@@ -56,6 +56,9 @@ type Tools struct {
 	SIF     string
 	// ContainerOK reports whether the image can be used when Dir is empty.
 	ContainerOK func() bool
+	// Binds are folders to mount in the image besides the home folder (the works folder when it is
+	// elsewhere): the files ffprobe and ffmpeg read and write must be visible inside.
+	Binds func() []string
 }
 
 // Where says where ffmpeg comes from: "host" (Dir), "managed", "container", or "" (none), and the folder.
@@ -81,7 +84,13 @@ func (t *Tools) cmd(tool string) ([]string, error) {
 	case "host", "managed":
 		return []string{filepath.Join(dir, osutil.Exe(tool))}, nil
 	case "container":
-		return []string{"apptainer", "exec", t.SIF, tool}, nil
+		cmd := []string{"apptainer", "exec"}
+		if t.Binds != nil {
+			for _, d := range t.Binds() {
+				cmd = append(cmd, "-B", d)
+			}
+		}
+		return append(cmd, t.SIF, tool), nil
 	}
 	return nil, apperr.User("找不到 ffmpeg 和 ffprobe：请先安装 ffmpeg，或在 local.env 里用 TELA_FFMPEG_DIR 指定它们所在的文件夹")
 }

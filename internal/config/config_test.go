@@ -114,14 +114,16 @@ func TestTelaCommand(t *testing.T) {
 	}
 	c.Container = true
 	c.ComfyEnv = "off"
-	want := "apptainer exec --nv -B /m --env TELA_MODELS=/m --env COMFYUI_MODELS=off " + c.SIF + " " + bin + " render"
+	// the temporary install is outside the home folder: its works folder and var/ are mounted too
+	own := " -B " + c.Outputs + " -B " + c.Var
+	want := "apptainer exec --nv -B /m --env TELA_MODELS=/m" + own + " --env COMFYUI_MODELS=off " + c.SIF + " " + bin + " render"
 	if got := strings.Join(c.TelaCommand("render"), " "); got != want {
 		t.Errorf("container: %q", got)
 	}
 	comfy := filepath.Join(t.TempDir(), "ComfyUI")
 	os.MkdirAll(filepath.Join(comfy, "models", "loras"), 0o755)
 	c.ComfyEnv = comfy // a ComfyUI folder: its models/ is meant
-	want = "apptainer exec --nv -B /m --env TELA_MODELS=/m -B " + comfy + "/models --env COMFYUI_MODELS=" + comfy + "/models " + c.SIF + " " + bin + " render"
+	want = "apptainer exec --nv -B /m --env TELA_MODELS=/m -B " + comfy + "/models" + own + " --env COMFYUI_MODELS=" + comfy + "/models " + c.SIF + " " + bin + " render"
 	if got := strings.Join(c.TelaCommand("render"), " "); got != want {
 		t.Errorf("container with ComfyUI: %q", got)
 	}
@@ -165,4 +167,29 @@ func TestLivePort(t *testing.T) {
 	if c.LivePort() != 8123 {
 		t.Errorf("port file: %d", c.LivePort())
 	}
+}
+
+func TestContainerBinds(t *testing.T) {
+	root := t.TempDir()
+	home := filepath.Join(root, "home")
+	t.Setenv("HOME", home)
+	t.Setenv("TELA_MODELS", "/m")
+	inst := filepath.Join(home, "TelaWorkbench")
+	c, err := Load(inst)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b := c.ContainerBinds(); len(b) != 0 {
+		t.Errorf("all in the home folder: %v", b)
+	}
+	works := filepath.Join(root, "data", "works")
+	c.UseOutputs(works) // 设置 › 作品文件夹, outside the home folder
+	if b := c.ContainerBinds(); len(b) != 1 || b[0] != works {
+		t.Errorf("works elsewhere: %v", b)
+	}
+	c.Outputs = filepath.Join(root, "gone")
+	if b := c.ContainerBinds(); len(b) != 0 {
+		t.Errorf("a missing folder is not mounted: %v", b)
+	}
+
 }

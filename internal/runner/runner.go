@@ -71,7 +71,8 @@ type Runner struct {
 
 // New wires a runner for one install.
 func New(cfg *config.Config, db *store.DB) *Runner {
-	tools := &media.Tools{Dir: cfg.FFmpegDir, Managed: cfg.FFmpegManaged(), SIF: cfg.SIF, ContainerOK: cfg.ContainerOK}
+	tools := &media.Tools{Dir: cfg.FFmpegDir, Managed: cfg.FFmpegManaged(), SIF: cfg.SIF, ContainerOK: cfg.ContainerOK,
+		Binds: cfg.ContainerBinds}
 	set := settings.Store{DB: db}
 	cfg.UseOutputs(set.OutputsDir())
 	cfg.ComfySetting = set.ComfyDirFunc()
