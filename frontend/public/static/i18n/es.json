@@ -1427,5 +1427,8 @@
 "遮罩太大": "La máscara es demasiado grande",
 "遮罩要是 PNG 图片": "La máscara debe ser una imagen PNG",
 "遮罩的尺寸不对（{0}×{1}）": "La máscara tiene un tamaño incorrecto ({0}×{1})",
-"；结果和原图一样大": "; el resultado tiene el tamaño del original"
+"；结果和原图一样大": "; el resultado tiene el tamaño del original",
+"打开后提示词只写涂到的这一块里有什么，不要写整张图，否则会在这一块里再画出人物。": "Con esto activado, el prompt describe solo lo que hay dentro de la parte pintada, no toda la imagen; si no, se vuelven a dibujar personas dentro de esa parte.",
+"在原图上改：构图和颜色基本不变，换衣服、换颜色要用「自由改」": "Edita sobre el original: la composición y los colores apenas cambian; para cambiar ropa o colores, usa «Libre»",
+"默认关闭。前几步先在低分辨率上算，再逐步回到全分辨率，能再快一些，细节可能稍软。只用在普通生成上：视频换人、视频编辑、续拍、配音、精修、超清、结构控制不用。和步数缓存不能叠加：开了它，步数缓存会自动停用。": "Desactivado por defecto. Los primeros pasos se calculan a baja resolución y vuelven poco a poco a la resolución completa: algo más rápido, los detalles pueden quedar algo más suaves. Solo para generación normal: no se usa en cambios de persona, edición de vídeo, continuaciones, doblaje, refinado, superresolución ni control de estructura. No se suma a la caché de pasos: con esto activado, la caché de pasos se desactiva."
 }

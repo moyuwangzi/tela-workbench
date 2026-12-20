@@ -41,7 +41,7 @@ load();
     <div style="margin-top: 12px"><b>{{ t("由粗到细采样（Spectral）") }}</b></div>
     <Seg :model-value="s.settings.spectral" :label="t('由粗到细采样（Spectral）')" :disabled-for="(v) => v !== 'off' && !s!.has[v === 'on' ? 'spectral' : 'speed']"
       :options="[['off', t('关')], ['on', t('开'), t('画质优先')], ['speed', t('更快'), t('速度优先')]]" @update:model-value="(v) => save({ spectral: v })" />
-    <p class="hint" style="margin: 0">{{ t("默认关闭。前几步先在低分辨率上算，再逐步回到全分辨率，能再快一些，细节可能稍软。只用在普通生成上：视频换人、视频编辑、续拍、配音、精修、超清、结构控制不用。") }}
+    <p class="hint" style="margin: 0">{{ t("默认关闭。前几步先在低分辨率上算，再逐步回到全分辨率，能再快一些，细节可能稍软。只用在普通生成上：视频换人、视频编辑、续拍、配音、精修、超清、结构控制不用。和步数缓存不能叠加：开了它，步数缓存会自动停用。") }}
       <span v-if="needs('spectral')" class="warn">{{ needs("spectral") }}</span><span v-else-if="needs('speed')" class="warn">{{ t("「更快」要 tela {v}", { v: s.needs.speed }) }}</span></p>
     <p class="hint" style="margin: 12px 0 0">
       <template v-if="!needs('loras')">{{ t("两个视频模型用不同的 LoRA 时，tela 会按每个任务换上对应的 LoRA，不用重启引擎（LoRA 放在 loras 文件夹最上层才行，放在子文件夹里的还是要重启）。") }}</template>

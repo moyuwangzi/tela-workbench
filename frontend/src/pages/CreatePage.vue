@@ -131,7 +131,7 @@ async function frameEdit() {
 const editing = computed(() => current.value.id === "imgedit" || current.value.id === "inpaint");
 const STRENGTHS = computed<[number, string, string][]>(() => current.value.id === "inpaint"
   ? [[1, t("完全重画"), t("涂到的地方按提示词重新画")], [0.75, t("参考原来的"), t("保留那块原来的颜色和大致形状")], [0.5, t("微调"), t("只修细节，改动很小")]]
-  : [[1, t("自由改"), t("原图只当参考，按提示词改，构图也可能变")], [0.75, t("中"), t("在原图上改：构图和颜色基本不变")], [0.55, t("贴近原图"), t("只改质感、光线和小细节")]]);
+  : [[1, t("自由改"), t("原图只当参考，按提示词改，构图也可能变")], [0.75, t("中"), t("在原图上改：构图和颜色基本不变，换衣服、换颜色要用「自由改」")], [0.55, t("贴近原图"), t("只改质感、光线和小细节")]]);
 const strength = computed(() => STRENGTHS.value.find(([v]) => v === (st.value.strength ?? 1)) || STRENGTHS.value[0]);
 const source = computed(() => (st.value.inputs.source || [])[0]);
 // a mask belongs to one picture: another original (or one of another size) drops it
@@ -146,10 +146,10 @@ async function paint() {
 // ------------------------------------------------------------ idea + prompt
 async function writePrompt(label: (s: string) => void) {
   const s = st.value, r = current.value;
-  const inputs = refsOf(s.inputs);
-  if (r.id === "inpaint" && s.mask) inputs.mask = [s.mask.ref]; // the AI sees where the picture changes
-  const body = { recipe: r.id, idea: s.idea, inputs, seconds: s.seconds, sound: s.sound,
-    video_start: +s.video_start || 0, aspect: r.aspect_lock ? "auto" : s.aspect };
+  const inpaint = r.id === "inpaint"; // the AI sees where the picture changes, and writes for that part alone close up
+  const body = { recipe: r.id, idea: s.idea, inputs: refsOf(s.inputs), seconds: s.seconds, sound: s.sound,
+    video_start: +s.video_start || 0, aspect: r.aspect_lock ? "auto" : s.aspect,
+    mask_ref: inpaint ? s.mask?.ref || "" : "", facefix: inpaint && !!s.facefix };
   const res = await runTask<{ prompt: string; problems: string[]; aspect?: string }>(api("api/prompt", { body }),
     (secs) => label(t("AI 正在写… {v} 秒", { v: Math.round(secs) })));
   s.prompt = res.prompt;
@@ -449,7 +449,8 @@ jobs.refresh();
               <div class="hint">{{ strength[2] }}{{ current.id === "imgedit" && strength[0] < 1 ? t("；结果和原图一样大") : "" }}</div></div></div>
           <div v-if="current.id === 'inpaint'" class="field"><label>{{ t("细节") }}</label>
             <div><label class="switch"><input v-model="st.facefix" type="checkbox" role="switch" /><span class="switch-track" aria-hidden="true"></span><span>{{ t("细节放大重画") }}</span></label>
-              <div class="hint">{{ t("要改的地方很小（脸、手、小字）时打开：把那一块放大单独画，再贴回原图。") }}</div></div></div>
+              <div class="hint">{{ t("要改的地方很小（脸、手、小字）时打开：把那一块放大单独画，再贴回原图。") }}
+                <span v-if="st.facefix" class="warn">{{ t("打开后提示词只写涂到的这一块里有什么，不要写整张图，否则会在这一块里再画出人物。") }}</span></div></div></div>
           <div class="field"><label>{{ t("一次出几条") }}</label>
             <Seg v-model="st.count" :options="[1, 2, 3, 4].map((n) => [n, t('{n} 条', { n })] as [number, string])" /></div>
           <div v-if="allowedFinish.length > 1" class="field"><label>{{ t("出片后") }}</label>

@@ -257,7 +257,7 @@ func TestParityPrompts(t *testing.T) {
 		setGuides(c.Guides, c.PE)
 		clearDerived()
 		start(c.Answers)
-		res, err := w.ForRecipe(ctx, c.Recipe, c.Idea, c.Inputs, c.Seconds, c.Sound, c.VideoStart, c.Aspect)
+		res, err := w.ForRecipe(ctx, c.Recipe, c.Idea, c.Inputs, c.Seconds, c.Sound, c.VideoStart, c.Aspect, Inpaint{})
 		compare(fmt.Sprintf("%s/pe=%v/guides=%v/%s#%d", c.Engine, c.PE, c.Guides, c.Recipe, i), c, res, err)
 	}
 

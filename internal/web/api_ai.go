@@ -10,6 +10,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/director"
 	"github.com/moyuwangzi/tela-workbench/internal/llm"
 	"github.com/moyuwangzi/tela-workbench/internal/media"
+	"github.com/moyuwangzi/tela-workbench/internal/prompts"
 )
 
 func (s *Server) task(r *http.Request) (any, error) {
@@ -32,7 +33,9 @@ type promptReq struct {
 	Seconds    *float64            `json:"seconds"`
 	Sound      *string             `json:"sound"`
 	VideoStart float64             `json:"video_start"`
-	Aspect     *string             `json:"aspect"` // 出图 / 改图: "auto" lets the expander pick (or keep) the canvas
+	Aspect     *string             `json:"aspect"`   // 出图 / 改图: "auto" lets the expander pick (or keep) the canvas
+	MaskRef    string              `json:"mask_ref"` // 局部重绘: the painted mask, shown to the AI
+	Facefix    bool                `json:"facefix"`  // 局部重绘 with 细节放大重画: the prompt is for the painted part alone
 }
 
 func (s *Server) makePrompt(r *http.Request) (any, error) {
@@ -69,7 +72,8 @@ func (s *Server) makePrompt(r *http.Request) (any, error) {
 	}
 	recipe := *req.Recipe
 	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
-		return s.Prompts.ForRecipe(ctx, recipe, req.Idea, req.Inputs, seconds, sound, req.VideoStart, aspect)
+		return s.Prompts.ForRecipe(ctx, recipe, req.Idea, req.Inputs, seconds, sound, req.VideoStart, aspect,
+			prompts.Inpaint{Mask: req.MaskRef, CloseUp: req.Facefix})
 	})), nil
 }
 

@@ -618,8 +618,15 @@ func firstOf(mats []recipes.Material, kind string) *recipes.Material {
 }
 
 // ForRecipe writes the prompt for a recipe from the user's idea and materials.
+// Inpaint is what 局部重绘 adds: the painted mask (a ref, "" = none), and whether the painted part is redrawn
+// on its own close up (细节放大重画), when the prompt must describe that part alone.
+type Inpaint struct {
+	Mask    string
+	CloseUp bool
+}
+
 func (w *Writer) ForRecipe(ctx context.Context, recipeID, idea string, inputs map[string][]string, seconds float64,
-	sound string, videoStart float64, aspect string) (Result, error) {
+	sound string, videoStart float64, aspect string, inpaint Inpaint) (Result, error) {
 	r := recipes.ByID(recipeID)
 	if r == nil {
 		return nil, llm.Error("未知配方 %s", recipeID)
@@ -698,18 +705,22 @@ func (w *Writer) ForRecipe(ctx context.Context, recipeID, idea string, inputs ma
 		return w.write(ctx, system, user, append(imgs, sheet), "ref", swapTags, "", audio)
 	}
 
-	if recipeID == "inpaint" { // 局部重绘: the AI sees the painted mask after the pictures (inputs["mask"])
+	if recipeID == "inpaint" { // 局部重绘: the AI sees the painted mask after the pictures
 		system := tx.ImageRules
 		if w.Planner.Rules.SlotFor(recipeID, nil) == "image" && w.Planner.Ideogram() {
 			system = tx.IdeogramRules
 		}
-		system += "\n" + inpaintRules
+		if inpaint.CloseUp {
+			system += "\n" + inpaintCloseUpRules
+		} else {
+			system += "\n" + inpaintRules
+		}
 		if len(mats) > 0 {
 			system += "\n- The attached pictures are " + strings.Join(tags, ", ") + " in this order."
 		}
 		pics := images
-		if m := inputs["mask"]; len(m) > 0 {
-			if path, err := w.Planner.Refs.Resolve(m[0]); err == nil {
+		if inpaint.Mask != "" {
+			if path, err := w.Planner.Refs.Resolve(inpaint.Mask); err == nil {
 				pics = append(append([]string{}, images...), path)
 				system += "\n- The LAST attached image is not a material: it is the user's mask over <Picture 1>, " +
 					"white = the area that is redrawn, black = kept exactly. Describe what goes in the white area."
@@ -909,3 +920,11 @@ const inpaintRules = "- This is an INPAINT of <Picture 1>: only a painted area i
 	"wants in the painted area (shape, material, colour, light and shadow matching the surroundings). When the " +
 	"user wants something removed, describe what is there instead (e.g. 'an empty wooden table top'), never the " +
 	"removed object."
+
+// inpaintCloseUpRules: with 细节放大重画 tela crops around the painted part and renders that crop as a picture of
+// its own, so a prompt about the whole scene would paint the whole scene (a second face) into the crop.
+const inpaintCloseUpRules = "- This is a CLOSE-UP INPAINT of <Picture 1>: only the small painted area is redrawn, " +
+	"rendered on its own as a close-up crop and pasted back. Describe ONLY what is inside that crop as a close-up " +
+	"(e.g. 'close-up of two hands holding white tulips, soft light from the left, blurred window behind'), with " +
+	"the photo's style, light and grain. Never describe the whole scene or people who are outside the crop: they " +
+	"would be painted into it."

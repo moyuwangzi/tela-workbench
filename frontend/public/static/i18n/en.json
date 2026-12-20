@@ -1427,5 +1427,8 @@
 "遮罩太大": "The mask is too big",
 "遮罩要是 PNG 图片": "The mask must be a PNG image",
 "遮罩的尺寸不对（{0}×{1}）": "The mask has the wrong size ({0}×{1})",
-"；结果和原图一样大": "; the result has the original's size"
+"；结果和原图一样大": "; the result has the original's size",
+"打开后提示词只写涂到的这一块里有什么，不要写整张图，否则会在这一块里再画出人物。": "With this on, the prompt describes only what is inside the painted part, not the whole picture; otherwise people get drawn into that part again.",
+"在原图上改：构图和颜色基本不变，换衣服、换颜色要用「自由改」": "Edits on the original: layout and colours mostly stay; to change clothes or colours, use “Free”",
+"默认关闭。前几步先在低分辨率上算，再逐步回到全分辨率，能再快一些，细节可能稍软。只用在普通生成上：视频换人、视频编辑、续拍、配音、精修、超清、结构控制不用。和步数缓存不能叠加：开了它，步数缓存会自动停用。": "Off by default. The first steps run at low resolution and work back up to full resolution: a little faster, details may be slightly softer. Only for plain generation: not used for swaps, video edits, extending, dubbing, refining, super resolution or structure control. It doesn't stack with step caching: with it on, step caching is turned off."
 }
