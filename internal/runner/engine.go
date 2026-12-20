@@ -8,7 +8,9 @@ import (
 
 	"github.com/moyuwangzi/tela-workbench/internal/apperr"
 	"github.com/moyuwangzi/tela-workbench/internal/engine"
+	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
+	"github.com/moyuwangzi/tela-workbench/internal/recipes"
 	"github.com/moyuwangzi/tela-workbench/internal/settings"
 	"github.com/moyuwangzi/tela-workbench/internal/tela"
 	"github.com/moyuwangzi/tela-workbench/internal/teleserve"
@@ -18,6 +20,54 @@ func (r *Runner) ready(ctx context.Context) bool {
 	hctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	return r.Tela.Ready(hctx)
+}
+
+// telaVersion is the running engine's version ("0.5.25"); "" when it does not answer or does not say.
+func (r *Runner) telaVersion() string {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Second)
+	defer cancel()
+	h, err := r.Tela.Health(ctx)
+	if err != nil {
+		return ""
+	}
+	v, _ := h["version"].(string)
+	return v
+}
+
+// speed is what the request builder may use: the running engine's version and 「设置 › 加速」.
+func (r *Runner) speed() recipes.Speed {
+	s := r.Settings.Speed()
+	return recipes.Speed{Tela: r.telaVersion(), LiteCa: s.LiteCa, Spectral: s.Spectral}
+}
+
+// bareLoras: every LoRA of the pair is at the top of a loras folder, as tela takes one in a request (no
+// folders, no paths).
+func bareLoras(p engine.Pair) bool {
+	names := []string{p.Lora}
+	for _, st := range p.Styles {
+		names = append(names, st.File)
+	}
+	for _, n := range names {
+		if strings.ContainsAny(n, `/\`) {
+			return false
+		}
+	}
+	return true
+}
+
+// requestLoras are the options that swap the engine's LoRAs for one request: `lora=none` drops the ones it
+// started with, then the pair's (tela 0.5.23).
+func requestLoras(p engine.Pair) []string {
+	out := []string{"lora=none"}
+	if p.Lora != "" && p.Lora != "none" {
+		out = append(out, "lora="+p.Lora+":1.0")
+	}
+	for _, st := range p.Styles {
+		if st.File != "" {
+			out = append(out, "lora="+st.File+":"+media.G(st.Strength))
+		}
+	}
+	return out
 }
 
 // startPair restarts the engine with a slot's pair and records what it runs.
@@ -54,10 +104,11 @@ func (r *Runner) stopForUpscale() bool {
 	return r.stopEngine("放大前停掉引擎，腾出内存")
 }
 
-// ensure makes sure the running engine can serve this slot's checkpoint + LoRA before a job. It returns true
-// when the request itself will switch the checkpoint (same LoRA, other weights): the first progress then waits
-// ≈1 min while tela loads them.
-func (r *Runner) ensure(ctx context.Context, j *model.Job, slot string) (bool, error) {
+// ensure makes sure the running engine can serve this slot's checkpoint + LoRA before a job. switching: the
+// request itself will switch the checkpoint (same family, other weights), so the first progress waits ≈1 min
+// while tela loads them. loras: the options that give this request its own LoRAs, when the engine runs others
+// and tela can swap them per request (0.5.23, LoRAs at the top of loras/) instead of restarting.
+func (r *Runner) ensure(ctx context.Context, j *model.Job, slot string) (switching bool, loras []string, err error) {
 	want := r.Rules.PairOf(slot, nil)
 	loaded := r.Settings.Loaded()
 	ready := r.ready(ctx)
@@ -66,16 +117,21 @@ func (r *Runner) ensure(ctx context.Context, j *model.Job, slot string) (bool, e
 	// a request can only switch to a checkpoint at the top of diffusion_models/; one in a subfolder has to be
 	// given by path when the engine starts
 	reachable := loaded.Checkpoint == want.Checkpoint || !strings.Contains(want.Checkpoint, "/")
-	if ready && engine.LoraKey(loaded.Lora, loaded.Styles) == engine.LoraKey(want.Lora, want.Styles) && sameFamily && reachable {
-		switching := loaded.Checkpoint != want.Checkpoint
+	sameLoras := engine.LoraKey(loaded.Lora, loaded.Styles) == engine.LoraKey(want.Lora, want.Styles)
+	swap := ready && !sameLoras && bareLoras(want) && engine.TelaAtLeast(r.telaVersion(), engine.TelaRequestLoras)
+	if ready && (sameLoras || swap) && sameFamily && reachable {
+		switching = loaded.Checkpoint != want.Checkpoint
 		if switching { // the request names the checkpoint; record it so the next job knows what is loaded
-			lora := want.Lora
+			lora := loaded.Lora // the LoRAs it started with stay; a request only swaps them for itself
 			if lora == "" {
 				lora = "none"
 			}
-			r.Settings.SetLoaded(settings.Loaded{Slot: slot, Checkpoint: want.Checkpoint, Lora: lora, Styles: want.Styles})
+			r.Settings.SetLoaded(settings.Loaded{Slot: slot, Checkpoint: want.Checkpoint, Lora: lora, Styles: loaded.Styles})
 		}
-		return switching, nil
+		if swap {
+			loras = requestLoras(want)
+		}
+		return switching, loras, nil
 	}
 	action, _ := r.State()
 	waited := !ready && action == "start"
@@ -90,31 +146,31 @@ func (r *Runner) ensure(ctx context.Context, j *model.Job, slot string) (bool, e
 		r.setState("start", "正在换上「"+strings.SplitN(engine.SlotText[slot], "、", 2)[0]+"」用的模型")
 		if err := r.startPair(slot, want); err != nil {
 			r.setState("", "")
-			return false, &tela.Error{Msg: "引擎没有启动：" + err.Error()}
+			return false, nil, &tela.Error{Msg: "引擎没有启动：" + err.Error()}
 		}
 		defer r.setState("", "")
 	}
 	deadline := time.Now().Add(10 * time.Minute)
 	for !r.ready(ctx) {
 		if ctx.Err() != nil {
-			return false, context.Cause(ctx)
+			return false, nil, context.Cause(ctx)
 		}
 		if !waited && !r.Serve.Running() {
-			return false, &tela.Error{Msg: "引擎启动失败：" + lastLine(r.Serve.LogTail(20))}
+			return false, nil, &tela.Error{Msg: "引擎启动失败：" + lastLine(r.Serve.LogTail(20))}
 		}
 		if time.Now().After(deadline) {
-			return false, &tela.Error{Msg: "引擎 10 分钟内没有启动好，看一下日志：workbench log engine"}
+			return false, nil, &tela.Error{Msg: "引擎 10 分钟内没有启动好，看一下日志：workbench log engine"}
 		}
 		select {
 		case <-ctx.Done():
-			return false, context.Cause(ctx)
+			return false, nil, context.Cause(ctx)
 		case <-time.After(r.Settle):
 		}
 	}
 	if waited {
 		return r.ensure(ctx, j, slot)
 	}
-	return false, nil
+	return false, nil, nil
 }
 
 func lastLine(s string) string {

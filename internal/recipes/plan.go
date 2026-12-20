@@ -19,6 +19,8 @@ type Planner struct {
 	Rules engine.Rules
 	Media *media.Tools
 	Refs  refs.Roots
+	// Speed: the running engine's version and 「设置 › 加速」 (nil: no speed-ups, as in planning previews)
+	Speed func() Speed
 }
 
 // LiftFile is the native latent upscaler (SelfLift) for 超清, "" if none is installed.

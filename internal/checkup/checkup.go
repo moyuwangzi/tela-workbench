@@ -201,7 +201,25 @@ func (c *Checker) tela(d *Doctor, derr error) Check {
 	if c.Cfg.Container {
 		ch.Detail = fmt.Sprintf("tela %s（在 Apptainer 镜像里运行）", d.Version)
 	}
+	// what the workbench would use from a newer tela; it works without them
+	for _, f := range newerTela {
+		if !engine.TelaAtLeast(d.Version, f.version) {
+			ch.Lines = append(ch.Lines, fmt.Sprintf("要 tela %s：%s", f.version, f.what))
+		}
+	}
+	if len(ch.Lines) > 0 {
+		ch.Status = Warn
+		ch.Lines = append([]string{"能用，但这些功能要更新 tela 才有："}, ch.Lines...)
+		ch.Fixes = []Fix{{Kind: "command", Label: "更新 tela：重新运行安装命令，然后重启工作台", Command: installTela}}
+	}
 	return ch
+}
+
+// newerTela: what the workbench uses from recent tela versions, and from which.
+var newerTela = []struct{ version, what string }{
+	{engine.TelaRequestLoras, "两个视频模型用不同 LoRA 时不用重启引擎"},
+	{engine.TelaSpectral, "由粗到细采样（Spectral）"},
+	{engine.TelaLiteCa, "步数缓存（LiteCa），25 步视频快约 1.7 倍"},
 }
 
 // ---------------------------------------------------------------- ffmpeg

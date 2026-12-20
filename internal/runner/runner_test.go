@@ -18,6 +18,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/jobs"
 	"github.com/moyuwangzi/tela-workbench/internal/memguard"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
+	"github.com/moyuwangzi/tela-workbench/internal/settings"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 	"github.com/moyuwangzi/tela-workbench/internal/testutil"
 )
@@ -49,7 +50,8 @@ func fakeTela(args []string) {
 	n := 0
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
-		json.NewEncoder(w).Encode(map[string]any{"ready": time.Since(started) > 200*time.Millisecond, "gpu": "fake"})
+		json.NewEncoder(w).Encode(map[string]any{"ready": time.Since(started) > 200*time.Millisecond, "gpu": "fake",
+			"version": os.Getenv("FAKE_TELA_VERSION")})
 	})
 	mux.HandleFunc("/v1/videos", func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
@@ -390,5 +392,45 @@ func TestPickOrder(t *testing.T) {
 	mk("t2v", model.Params{"upscale_src": "o:" + render.ID + ".mp4"}, "", 10)
 	if got, _ := e.r.pick(); got.ID != render.ID {
 		t.Errorf("picked %s, want the job whose output is read", got.ID)
+	}
+}
+
+// tela 0.5.23+ takes a request's own LoRAs: going from a FL2VA job to a Ref2VA one with another LoRA keeps the
+// engine running; an older tela (no version) restarts it as before. 0.5.24+ adds LiteCa on 10+ euler steps.
+func TestLoraSwapAndSpeed(t *testing.T) {
+	for _, tc := range []struct {
+		version string
+		starts  int
+	}{{"0.5.25", 1}, {"", 2}} {
+		t.Run("tela "+tc.version, func(t *testing.T) {
+			t.Setenv("FAKE_TELA_VERSION", tc.version)
+			e := setup(t)
+			e.r.Settings.PutEngine(settings.Engine{
+				"fl2va":  {Checkpoint: "minimax_h3_fl2va_int8.safetensors", Lora: "none"},
+				"ref2va": {Checkpoint: "minimax_h3_ref2va_int8.safetensors", Lora: "h3_ref2v_style.safetensors"},
+			})
+			e.start()
+			a := e.submit("t2v", "video", model.Params{"prompt": "a", "seconds": 2.0, "seed": 1.0})
+			if j := e.wait(a.ID, model.Done, model.Failed); j.Status != model.Done {
+				t.Fatalf("t2v: %s", j.Error)
+			}
+			b := e.submit("ref", "video", model.Params{"prompt": "b", "seconds": 2.0, "seed": 1.0,
+				"inputs": map[string]any{"refs": []any{"u:pic_916.png"}}})
+			if j := e.wait(b.ID, model.Done, model.Failed); j.Status != model.Done {
+				t.Fatalf("ref: %s", j.Error)
+			}
+			reqs := e.requests()
+			if n := strings.Count(reqs, "START"); n != tc.starts {
+				t.Errorf("engine started %d times, want %d:\n%s", n, tc.starts, reqs)
+			}
+			swapped := strings.Contains(reqs, `"lora=none","lora=h3_ref2v_style.safetensors:1.0"`)
+			if swapped != (tc.version != "") {
+				t.Errorf("per-request LoRAs %v:\n%s", swapped, reqs)
+			}
+			// no LoRA on FL2VA: the native 25 euler steps, where LiteCa applies
+			if liteca := strings.Contains(reqs, "step-cache=liteca"); liteca != (tc.version != "") {
+				t.Errorf("liteca %v:\n%s", liteca, reqs)
+			}
+		})
 	}
 }

@@ -7,6 +7,7 @@ import EnginePanel from "../components/settings/EnginePanel.vue";
 import LlmPanel from "../components/settings/LlmPanel.vue";
 import ModelDirsPanel from "../components/settings/ModelDirsPanel.vue";
 import OutputsPanel from "../components/settings/OutputsPanel.vue";
+import SpeedPanel from "../components/settings/SpeedPanel.vue";
 import UpdatePanel from "../components/settings/UpdatePanel.vue";
 import { api, uploadSettings } from "../lib/api";
 import { checkupFails } from "../lib/checkup";
@@ -33,6 +34,7 @@ function setChunked() {
       <a class="btn small" href="#/checkup">{{ checkupFails ? t("打开体检（{n} 项要处理）", { n: checkupFails }) : t("打开体检") }}</a>
     </section>
     <EnginePanel />
+    <SpeedPanel />
     <ModelDirsPanel />
     <OutputsPanel />
     <DownloadsPanel />

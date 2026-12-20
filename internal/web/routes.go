@@ -89,6 +89,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/settings/models", s.api(s.modelDirs))
 	mux.HandleFunc("POST /api/settings/models", s.api(s.saveModelDirs))
 	mux.HandleFunc("GET /api/fs/dirs", s.api(s.browseDirs))
+	mux.HandleFunc("GET /api/settings/speed", s.api(s.speedGet))
+	mux.HandleFunc("POST /api/settings/speed", s.api(s.speedSave))
 	mux.HandleFunc("GET /api/settings/outputs", s.api(s.outputsGet))
 	mux.HandleFunc("POST /api/settings/outputs/plan", s.api(s.outputsPlan))
 	mux.HandleFunc("POST /api/settings/outputs", s.api(s.outputsMoveStart))

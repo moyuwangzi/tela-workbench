@@ -382,6 +382,7 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 			body["audio"] = "none" // the original soundtrack is copied back afterwards
 		}
 	}
+	opts = pl.speedOptions(r, plan, p, body, opts, ideo)
 	if len(opts) > 0 {
 		body["options"] = opts
 	}

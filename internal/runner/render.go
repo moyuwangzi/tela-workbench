@@ -56,7 +56,7 @@ func (r *Runner) render(ctx context.Context, j *model.Job) error {
 	// switch the checkpoint (then the first ≈1 min is tela loading weights)
 	slot := r.Rules.SlotFor(j.Recipe, j.Params.Inputs())
 	j.Slot = model.OptStr(slot)
-	switching, err := r.ensure(ctx, j, slot)
+	switching, swapLoras, err := r.ensure(ctx, j, slot)
 	if err != nil {
 		return err
 	}
@@ -72,6 +72,10 @@ func (r *Runner) render(ctx context.Context, j *model.Job) error {
 	payload, err := r.Planner.Payload(j)
 	if err != nil {
 		return err
+	}
+	if len(swapLoras) > 0 { // this request's LoRAs, in place of the engine's (no restart)
+		opts, _ := payload["options"].([]string)
+		payload["options"] = append(swapLoras, opts...)
 	}
 	j.TelaRequest = roundTrip(payload)
 	r.save(j)

@@ -115,7 +115,8 @@ func TestInstalled(t *testing.T) {
 	if m["gpu"].Status != OK || m["gpu"].Detail != "RTX 4090，显存 23 GB（空闲 22 GB），驱动支持 CUDA 12.8" {
 		t.Errorf("gpu: %+v", m["gpu"])
 	}
-	if m["tela"].Status != OK || m["tela"].Detail != "tela 0.5.21" {
+	// an older tela works, with a note on what a newer one adds
+	if m["tela"].Status != Warn || m["tela"].Detail != "tela 0.5.21" || len(m["tela"].Lines) != 4 || len(m["tela"].Fixes) != 1 {
 		t.Errorf("tela: %+v", m["tela"])
 	}
 	if m["models"].Status != OK {

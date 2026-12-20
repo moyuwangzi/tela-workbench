@@ -91,6 +91,7 @@ func New(cfg *config.Config, db *store.DB) *Runner {
 	}
 	r.Prompts = &prompts.Writer{LLM: &llm.Client{Cfg: cfg, Settings: set}, Planner: planner, Guides: cfg.Guides,
 		Derived: cfg.Derived, Library: db.GetLibrary}
+	r.Planner.Speed = r.speed // the runner's own planner builds the requests: it uses the engine's speed-ups
 	r.Jobs = &jobs.Service{DB: db, Media: tools, Planner: planner, Outputs: cfg.Outputs, Derived: cfg.Derived, Kick: r.Kick}
 	return r
 }

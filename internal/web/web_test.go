@@ -404,6 +404,24 @@ func TestUpdateEndpoints(t *testing.T) {
 	if u.Tela.Current != "v0.5.20" || u.Tela.Latest != "v0.5.22" || !u.Tela.Newer {
 		t.Errorf("tela: %+v", u.Tela)
 	}
+	// 「设置 › 加速」: the defaults, and what this tela (0.5.20) does not have yet
+	var sp struct {
+		Settings struct {
+			Liteca   bool
+			Spectral string
+		}
+		Tela string
+		Has  map[string]bool
+	}
+	if code := c.do("GET", "/api/settings/speed", nil, &sp); code != 200 || !sp.Settings.Liteca || sp.Settings.Spectral != "off" || sp.Tela != "0.5.20" || sp.Has["liteca"] || sp.Has["loras"] {
+		t.Errorf("speed: %d %+v", code, sp)
+	}
+	if code := c.do("POST", "/api/settings/speed", map[string]any{"liteca": false, "spectral": "fast"}, nil); code != 422 {
+		t.Errorf("bad spectral: %d", code)
+	}
+	if code := c.do("POST", "/api/settings/speed", map[string]any{"liteca": false, "spectral": "speed"}, &sp); code != 200 || sp.Settings.Liteca || sp.Settings.Spectral != "speed" {
+		t.Errorf("save speed: %d %+v", code, sp)
+	}
 	var out map[string]any
 	if code := c.do("POST", "/api/update", map[string]any{"action": "install"}, &out); code != 422 {
 		t.Errorf("install on a source build: %d %v", code, out)
