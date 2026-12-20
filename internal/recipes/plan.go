@@ -186,6 +186,15 @@ func (pl Planner) Plan(recipeID string, p model.Params) (*Plan, error) {
 	if err != nil {
 		return nil, err
 	}
+	if r.ID == "inpaint" { // 局部重绘: the painted mask (white = redraw) comes with the job
+		ref := p.Str("mask_ref")
+		if ref == "" {
+			return nil, apperr.User("先在原图上涂出要重画的地方")
+		}
+		if path, err := pl.Refs.Resolve(ref); err != nil || media.KindOf(path) != "image" {
+			return nil, apperr.User("涂的遮罩找不到了，重新涂一次")
+		}
+	}
 	aspect := p.Str("aspect")
 	if aspect == "" || r.AspectLock {
 		aspect = "auto"

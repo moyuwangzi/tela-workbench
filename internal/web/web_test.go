@@ -3,6 +3,8 @@ package web
 import (
 	"bytes"
 	"encoding/json"
+	"image"
+	"image/png"
 	"io"
 	"mime/multipart"
 	"net/http"
@@ -15,6 +17,7 @@ import (
 
 	"github.com/moyuwangzi/tela-workbench/internal/config"
 	"github.com/moyuwangzi/tela-workbench/internal/runner"
+	"github.com/moyuwangzi/tela-workbench/internal/settings"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 	"github.com/moyuwangzi/tela-workbench/internal/testutil"
 )
@@ -432,5 +435,41 @@ func TestUpdateEndpoints(t *testing.T) {
 	var st map[string]any
 	if c.do("GET", "/api/status", nil, &st); st["version"] == nil {
 		t.Errorf("status without version: %v", st)
+	}
+}
+
+// 局部重绘: the painted mask is kept in derived/ and the job needs it; 改动幅度 is checked.
+func TestMaskAndInpaint(t *testing.T) {
+	c := newTestServer(t)
+	settings.Store{DB: c.db}.PutEngine(settings.Engine{"image": {Checkpoint: "minimax_h3_image_int8.safetensors", Lora: "none"}})
+	var buf bytes.Buffer
+	img := image.NewGray(image.Rect(0, 0, 360, 640))
+	img.Pix[0] = 255
+	png.Encode(&buf, img)
+	var m map[string]any
+	if code := c.do("POST", "/api/masks", buf.Bytes(), &m); code != 200 || !strings.HasPrefix(m["ref"].(string), "d:mask_") || m["width"] != 360.0 {
+		t.Fatalf("mask: %d %v", code, m)
+	}
+	if code := c.do("POST", "/api/masks", []byte("not a png"), nil); code != 422 {
+		t.Errorf("not a png: %d", code)
+	}
+	var pic map[string]any
+	c.upload(testMedia("pic_916.png"), "a.png", nil, &pic)
+	job := map[string]any{"recipe": "inpaint", "prompt": "a cup of tea", "inputs": map[string]any{"source": []string{pic["ref"].(string)}}}
+	var out map[string]any
+	if code := c.do("POST", "/api/jobs", job, &out); code != 400 || out["detail"] != "先在原图上涂出要重画的地方" {
+		t.Errorf("no mask: %d %v", code, out)
+	}
+	job["mask_ref"], job["edit_strength"] = m["ref"], 0.1
+	if code := c.do("POST", "/api/jobs", job, &out); code != 422 {
+		t.Errorf("edit_strength 0.1: %d %v", code, out)
+	}
+	job["edit_strength"] = 0.75
+	var made []map[string]any
+	if code := c.do("POST", "/api/jobs", job, &made); code != 200 || len(made) != 1 {
+		t.Fatalf("inpaint: %d %v", code, made)
+	}
+	if p := made[0]["params"].(map[string]any); p["mask_ref"] != m["ref"] || p["edit_strength"] != 0.75 {
+		t.Errorf("params %v", p)
 	}
 }

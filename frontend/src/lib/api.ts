@@ -9,7 +9,10 @@ export interface ApiOptions { method?: string; body?: unknown; signal?: AbortSig
 export async function api<T = any>(path: string, { method, body, signal }: ApiOptions = {}): Promise<T> {
   const headers: Record<string, string> = { "X-UI-Lang": LANG };
   const opts: RequestInit = { method: method || (body !== undefined ? "POST" : "GET"), signal, headers };
-  if (body !== undefined) {
+  if (body instanceof Blob) { // a file as it is (局部重绘's mask)
+    headers["Content-Type"] = body.type || "application/octet-stream";
+    opts.body = body;
+  } else if (body !== undefined) {
     headers["Content-Type"] = "application/json";
     opts.body = JSON.stringify(body);
   }

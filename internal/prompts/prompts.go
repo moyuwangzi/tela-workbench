@@ -698,6 +698,25 @@ func (w *Writer) ForRecipe(ctx context.Context, recipeID, idea string, inputs ma
 		return w.write(ctx, system, user, append(imgs, sheet), "ref", swapTags, "", audio)
 	}
 
+	if recipeID == "inpaint" { // 局部重绘: the AI sees the painted mask after the pictures (inputs["mask"])
+		system := tx.ImageRules
+		if w.Planner.Rules.SlotFor(recipeID, nil) == "image" && w.Planner.Ideogram() {
+			system = tx.IdeogramRules
+		}
+		system += "\n" + inpaintRules
+		if len(mats) > 0 {
+			system += "\n- The attached pictures are " + strings.Join(tags, ", ") + " in this order."
+		}
+		pics := images
+		if m := inputs["mask"]; len(m) > 0 {
+			if path, err := w.Planner.Refs.Resolve(m[0]); err == nil {
+				pics = append(append([]string{}, images...), path)
+				system += "\n- The LAST attached image is not a material: it is the user's mask over <Picture 1>, " +
+					"white = the area that is redrawn, black = kept exactly. Describe what goes in the white area."
+			}
+		}
+		return w.write(ctx, system, user, pics, "image", tags, "", nil)
+	}
 	nativeImage := r.Kind == "image" && w.Planner.Rules.SlotFor(recipeID, nil) == "image"
 	if nativeImage && w.Planner.Ideogram() {
 		if recipeID == "imgedit" && len(images) == 1 {
@@ -882,3 +901,11 @@ func extractJSON(text string) (any, error) {
 	}
 	return v, nil
 }
+
+// inpaintRules: 局部重绘 redraws only a painted part of <Picture 1>; the prompt still describes the whole
+// finished picture, so the new part matches the rest.
+const inpaintRules = "- This is an INPAINT of <Picture 1>: only a painted area is redrawn, everything else stays " +
+	"pixel for pixel. Describe the whole finished picture in one paragraph, putting the detail into what the user " +
+	"wants in the painted area (shape, material, colour, light and shadow matching the surroundings). When the " +
+	"user wants something removed, describe what is there instead (e.g. 'an empty wooden table top'), never the " +
+	"removed object."

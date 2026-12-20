@@ -23,6 +23,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/uploads/zip", s.uploadsZip)
 	mux.HandleFunc("DELETE /api/uploads/{name}", s.api(s.uploadsDelete))
 	mux.HandleFunc("GET /api/media", s.api(s.mediaInfo))
+	mux.HandleFunc("POST /api/masks", s.api(s.saveMask))
 
 	// jobs
 	mux.HandleFunc("POST /api/jobs", s.api(s.createJob))

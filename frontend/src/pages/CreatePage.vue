@@ -10,7 +10,7 @@ import TakeList from "../components/TakeList.vue";
 import EmptySlot from "../components/create/EmptySlot.vue";
 import SlotCard from "../components/create/SlotCard.vue";
 import GuideDialog from "../dialogs/GuideDialog.vue";
-import { pickExisting } from "../dialogs/open";
+import { paintMask, pickExisting } from "../dialogs/open";
 import { api, errText, runTask, upload } from "../lib/api";
 import { type CreateKind, createPath, kindOf, rememberKind } from "../lib/createKind";
 import { openDialog } from "../lib/dialogs";
@@ -127,10 +127,28 @@ async function frameEdit() {
   toast(t("正在改首帧，做好后会自动放进「改好的首帧」"));
 }
 
+// 改图 / 局部重绘: how much may change (局部重绘: inside the painted part), and the mask itself
+const editing = computed(() => current.value.id === "imgedit" || current.value.id === "inpaint");
+const STRENGTHS = computed<[number, string, string][]>(() => current.value.id === "inpaint"
+  ? [[1, t("完全重画"), t("涂到的地方按提示词重新画")], [0.75, t("参考原来的"), t("保留那块原来的颜色和大致形状")], [0.5, t("微调"), t("只修细节，改动很小")]]
+  : [[1, t("自由改"), t("原图只当参考，按提示词改，构图也可能变")], [0.75, t("中"), t("在原图上改：构图和颜色基本不变")], [0.55, t("贴近原图"), t("只改质感、光线和小细节")]]);
+const strength = computed(() => STRENGTHS.value.find(([v]) => v === (st.value.strength ?? 1)) || STRENGTHS.value[0]);
+const source = computed(() => (st.value.inputs.source || [])[0]);
+// a mask belongs to one picture: another original (or one of another size) drops it
+watch(() => source.value?.ref, (now, before) => { if (before !== undefined && now !== before && st.value.mask) st.value.mask = null; });
+async function paint() {
+  const src = source.value;
+  if (!src || !src.width || !src.height) return;
+  const m = await paintMask(src.url, src.width, src.height, st.value.mask?.url);
+  if (m) { st.value.mask = m; st.value.problems = null; }
+}
+
 // ------------------------------------------------------------ idea + prompt
 async function writePrompt(label: (s: string) => void) {
   const s = st.value, r = current.value;
-  const body = { recipe: r.id, idea: s.idea, inputs: refsOf(s.inputs), seconds: s.seconds, sound: s.sound,
+  const inputs = refsOf(s.inputs);
+  if (r.id === "inpaint" && s.mask) inputs.mask = [s.mask.ref]; // the AI sees where the picture changes
+  const body = { recipe: r.id, idea: s.idea, inputs, seconds: s.seconds, sound: s.sound,
     video_start: +s.video_start || 0, aspect: r.aspect_lock ? "auto" : s.aspect };
   const res = await runTask<{ prompt: string; problems: string[]; aspect?: string }>(api("api/prompt", { body }),
     (secs) => label(t("AI 正在写… {v} 秒", { v: Math.round(secs) })));
@@ -236,6 +254,7 @@ function setDial(name: string, v: number) {
 // ------------------------------------------------------------ go
 const missing = computed(() => current.value.slots.filter((s) => (st.value.inputs[s.key] || []).length < s.min).map((s) => s.label));
 const why = computed(() => (missing.value.length ? t("还差：{v}", { v: missing.value.join(t("、")) })
+  : current.value.id === "inpaint" && !st.value.mask ? t("先在原图上涂出要重画的地方")
   : !st.value.prompt.trim() ? t("先写提示词（可以让 AI 写）") : ""));
 const summary = computed(() => {
   const s = st.value, r = current.value;
@@ -254,6 +273,8 @@ async function generate() {
     upscale_scale: +s.upscale || 2,
     control_mode: s.control_mode || "canny", control_strength: s.control_strength || "medium",
     guidance: !!s.guidance, slg: !!s.slg, dials: s.dials || [],
+    edit_strength: editing.value ? s.strength ?? 1 : null, mask_ref: r.id === "inpaint" ? s.mask?.ref || "" : "",
+    facefix: r.id === "inpaint" && !!s.facefix,
     seed: s.seed === "" ? -1 : +s.seed, steps: s.steps === "" ? null : +s.steps, cfg: s.cfg === "" ? null : +s.cfg };
   await api("api/jobs", { body });
   toast(s.count > 1 ? t("已加入队列：{count} 条", { count: s.count }) : t("已加入队列"));
@@ -268,11 +289,13 @@ async function reuse(job: Partial<Job> & { recipe: string }) {
   const next: Draft = { ...blank(r), idea: p.idea || "", prompt: p.prompt || "", aspect: p.aspect || "auto",
     quality: p.quality || "standard", seconds: p.seconds || 5, sound: p.sound || "generate",
     seed: job.tela_request && job.tela_request.seed >= 0 ? job.tela_request.seed : "",
-    steps: p.steps ?? "", cfg: p.cfg ?? "", negative: p.negative || "", video_start: p.video_start || 0 };
+    steps: p.steps ?? "", cfg: p.cfg ?? "", negative: p.negative || "", video_start: p.video_start || 0,
+    strength: p.edit_strength ?? 1, facefix: !!p.facefix };
   try {
     for (const [k, refs] of Object.entries((p.inputs || {}) as Record<string, string[]>)) {
       next.inputs[k] = await Promise.all(refs.map((ref) => api<Media>(`api/media?ref=${encodeURIComponent(ref)}`)));
     }
+    if (p.mask_ref) next.mask = await api<Media>(`api/media?ref=${encodeURIComponent(p.mask_ref)}`);
   } catch (e) { toast(t("有素材已经被删除了：") + errText(e), true); }
   switchTo(r, next);
   toast(t("已填回这次的素材和参数（种子也固定了）"));
@@ -348,6 +371,14 @@ jobs.refresh();
           <span class="hint">{{ !guide ? t("先放原视频。") : !st.idea.trim() ? t("先在下面「想法」里写要怎么改，比如“把黑T恤换成红色卫衣”。")
             : t("截取原视频第一帧（从「高级设置」的起点算），按想法轻度重绘一张，约 1 分钟。不满意可以再点一次，或自己上传修好的图。") }}</span>
         </div>
+        <div v-if="current.id === 'inpaint'" class="mask-row">
+          <div v-if="source && st.mask" class="mask-thumb" :style="{ aspectRatio: `${source.width} / ${source.height}` }">
+            <img :src="source.url" alt="" /><img :src="st.mask.url" alt="" class="mask-over" />
+          </div>
+          <button class="btn" type="button" :disabled="!source" @click="paint">{{ st.mask ? t("修改遮罩") : t("涂出要重画的地方") }}</button>
+          <span class="hint">{{ !source ? t("先放原图，再在上面涂出要重画的地方。") : st.mask ? t("亮的地方会重画，其余保持原样。")
+            : t("在原图上涂出要改的地方：只有涂到的部分会重画。") }}</span>
+        </div>
         <p v-if="cuts.length" class="warn" style="margin: 0">{{ t("动作视频在 {v}{v2}有剪辑切换，换镜头会让动作乱掉。",
           { v: cuts.slice(0, 4).map((c) => c.toFixed(1) + t(" 秒")).join(t("、")), v2: cuts.length > 4 ? t(" 等处") : " " })
           }}{{ t("最好只截一个连续镜头：在「高级设置」里调起点，或把时长缩到第一个切点之前。") }}</p>
@@ -382,7 +413,7 @@ jobs.refresh();
         <div class="params">
           <div v-if="!current.aspect_lock" class="field"><label>{{ t("画幅") }}</label>
             <Seg v-model="st.aspect" :options="aspects.map((a) => [a, a === 'auto' ? autoName : ASPECT_NAME[a]] as [string, string])" /></div>
-          <div v-if="!current.fixed_size" class="field"><label>{{ t("画质") }}</label>
+          <div v-if="!current.fixed_size && !(editing && (st.strength ?? 1) < 1)" class="field"><label>{{ t("画质") }}</label>
             <div><Seg v-model="st.quality" :options="qualityOptions" />
               <div v-if="st.quality === '2k'" class="hint">{{ t("直接按 2K 尺寸采样，不用放大。要很大的显存，用时也长很多；显存不够会失败，那就改用精细 + 模型放大") }}</div>
               <div v-if="st.quality === 'ultra'" class="hint">{{ t("先按标准尺寸采样，最后两步在潜空间放大 2 倍再采，细节是真画出来的，不是插值。用时约标准的 2.5 倍") }}</div></div></div>
@@ -413,6 +444,12 @@ jobs.refresh();
                 <div class="hint">{{ ({ loose: t("只借大致的构图和动作，画面自由度最大"), medium: t("轮廓和动作都跟着走，细节由提示词决定"),
                   strict: t("尽量贴着结构视频，一直跟到最后几步") } as Record<string, string>)[st.control_strength || "medium"] }}</div></div></div>
           </template>
+          <div v-if="editing" class="field"><label>{{ t("改动幅度") }}</label>
+            <div><Seg :model-value="strength[0]" :options="STRENGTHS.map(([v, name]) => [v, name] as [number, string])" @update:model-value="(v) => (st.strength = v)" />
+              <div class="hint">{{ strength[2] }}{{ current.id === "imgedit" && strength[0] < 1 ? t("；结果和原图一样大") : "" }}</div></div></div>
+          <div v-if="current.id === 'inpaint'" class="field"><label>{{ t("细节") }}</label>
+            <div><label class="switch"><input v-model="st.facefix" type="checkbox" role="switch" /><span class="switch-track" aria-hidden="true"></span><span>{{ t("细节放大重画") }}</span></label>
+              <div class="hint">{{ t("要改的地方很小（脸、手、小字）时打开：把那一块放大单独画，再贴回原图。") }}</div></div></div>
           <div class="field"><label>{{ t("一次出几条") }}</label>
             <Seg v-model="st.count" :options="[1, 2, 3, 4].map((n) => [n, t('{n} 条', { n })] as [number, string])" /></div>
           <div v-if="allowedFinish.length > 1" class="field"><label>{{ t("出片后") }}</label>

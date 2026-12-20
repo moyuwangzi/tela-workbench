@@ -66,6 +66,10 @@ type jobReq struct {
 	Guidance        bool                `json:"guidance"`
 	SLG             bool                `json:"slg"`
 	Dials           []dialReq           `json:"dials"`
+	// 改图 / 局部重绘: how much may change (1 = free, the default), the painted mask (d:mask_….png), close-up redraw
+	EditStrength *float64 `json:"edit_strength"`
+	MaskRef      string   `json:"mask_ref"`
+	Facefix      bool     `json:"facefix"`
 }
 
 // check fills defaults and applies the field rules the page has always been held to.
@@ -130,6 +134,9 @@ func (q *jobReq) check() error {
 	}
 	if *q.UpscaleScale < 1 || *q.UpscaleScale > 4 {
 		return invalid("upscale_scale 要在 1 到 4 之间")
+	}
+	if q.EditStrength != nil && (*q.EditStrength < 0.2 || *q.EditStrength > 1) {
+		return invalid("edit_strength 要在 0.2 到 1 之间")
 	}
 	if q.ControlMode, err = oneOf(q.ControlMode, "canny", "canny", "raw"); err != nil {
 		return err

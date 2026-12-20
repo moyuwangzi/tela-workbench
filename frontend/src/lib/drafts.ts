@@ -27,6 +27,10 @@ export interface Draft {
   slg?: boolean;
   dials?: { name: string; strength: number }[];
   pinJob?: string | null;
+  // 改图 / 局部重绘: 改动幅度 (1 = free), the painted mask, 细节放大重画
+  strength?: number;
+  mask?: Media | null;
+  facefix?: boolean;
 }
 // _last: the recipe open last (before 视频 and 图片 were two pages); _last_video / _last_image: per page
 export type Drafts = Record<string, Draft> & { _last?: string; _last_video?: string; _last_image?: string };

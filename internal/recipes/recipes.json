@@ -67,6 +67,47 @@
    }
   },
   {
+   "id": "inpaint",
+   "kind": "image",
+   "name": "局部重绘",
+   "blurb": "在原图上涂出要改的地方，只重画涂到的部分，其余一个像素都不动。适合换掉一样东西、去掉多余的东西、修手修脸。",
+   "slots": [
+    {
+     "key": "source",
+     "type": "image",
+     "label": "原图",
+     "min": 1,
+     "max": 1,
+     "tag": "Picture",
+     "hint": "要修改的图"
+    },
+    {
+     "key": "refs",
+     "type": "image",
+     "label": "参考图",
+     "min": 0,
+     "max": 3,
+     "tag": "Picture",
+     "hint": "可选。要画进去的人物、物品，或想要的画风"
+    }
+   ],
+   "idea_hint": "例：把她手里的咖啡杯换成一束白色郁金香",
+   "aspect_from": "source",
+   "aspect_lock": true,
+   "fixed_size": true,
+   "native_only": true,
+   "guide": {
+    "intro": "局部重绘只重画涂到的地方，提示词写成整张图的样子，重点写涂到的那块要画成什么（材质、颜色、光线和周围怎么衔接）。用“图1、图2”或 <Picture N> 指代素材，AI 会展开成完整的英文描述。",
+    "skeleton": "[整张图的类型和风格]. [主体] [在做什么].\nIn the edited area: [要画进去的东西：形状、材质、颜色], [和周围的衔接：光线方向、阴影、透视].\nEverything else stays exactly as in <Picture 1>.",
+    "tips": [
+     "涂的范围比要改的东西稍大一点，边缘会自然过渡。",
+     "去掉东西时写清楚那里本来该是什么（“空的木桌面”），不要只写“去掉杯子”。",
+     "要改的地方很小（脸、手、小字）时打开「细节放大重画」，会放大那一块单独画再贴回去。",
+     "改动幅度选小一点，会更多参考原来那块的颜色和形状。"
+    ]
+   }
+  },
+  {
    "id": "t2v",
    "kind": "video",
    "lift": true,
@@ -457,6 +498,15 @@
     "一次只改一两处，改动越集中，贴回去的原图像素越多。",
     "要替换的文字用引号写新的原文，比如 change the sign to read \"OPEN\"。",
     "要换背景或整体换光线时，画幅随便选一个固定比例，就不会锁住原背景。"
+   ]
+  },
+  "inpaint": {
+   "intro": "用 Ideogram 4.6 局部重绘：一两句英文写涂到的地方要画成什么，以及它和周围怎么衔接。不用 MiniMax 的格式和 <Picture N> 标签，参考图按顺序叫 the first image、the second image。",
+   "skeleton": "[涂到的地方要画的东西：形状、颜色、材质], [光线和阴影跟周围一致], seamlessly blended into the rest of the picture.",
+   "tips": [
+    "去掉东西时写那里该是什么（an empty wooden table top），不要写“不要……”：这个模型没有负面提示词。",
+    "要画字时用引号写原文，再说字体和材质。",
+    "要改的地方很小（脸、手、小字）时打开「细节放大重画」。"
    ]
   }
  },

@@ -3,7 +3,7 @@
 [tela](https://github.com/sfumato-ai/tela)（MiniMax-H3 等模型的推理引擎）的网页工作台：用中文写想法，AI 看着素材写成模型要的英文提示词，排队渲染，再提升画质、拼成短片。
 
 - **视频**：文生视频、图生视频、首尾帧、全能参考、动作迁移、视频换人、视频编辑、续拍、配音、结构控制。
-- **图片**：出图、改图。
+- **图片**：出图、改图、局部重绘。
 - **导演台**：AI 把故事拆成镜头，逐镜渲染挑最好的一条，一键合成成片。
 - **资料库**：演员 / 场景 / 道具所有短片共用。
 - 界面有中文 / English / Español，浅色 / 深色主题。
@@ -76,10 +76,10 @@ bin/workbench                    # 启动并打开浏览器；数据放在源码
 | **必需**：文本编码器、视频/音频 VAE | `text_encoders/qwen3vl_32b_minimax_h3_int8_convrot`、`vae/minimax_h3_video_vae_int8_convrot`、`vae/minimax_h3_audio_vae_fp32` | `Comfy-Org/MiniMax-H3` |
 | 文生 / 图生 / 首尾帧 / 续拍 / 配音 | `diffusion_models/minimax_h3_fl2va_pruned_int8_convrot` + `loras/pika_h3_flex_fl2va_v1_bf16` | `Comfy-Org/MiniMax-H3` |
 | 全能参考 / 动作迁移 / 导演台 | `diffusion_models/minimax_h3_ref2va_pruned_int8_convrot` + `loras/pika_h3_flex_ref2va_v1_bf16` | `Comfy-Org/MiniMax-H3` |
-| 原生高清出图、改图 | `diffusion_models/minimax_h3_image_pruned_int8_convrot` + `vae/minimax_h3_image_vae_fp16` | `Comfy-Org/MiniMax-H3-Image` |
+| 原生高清出图、改图、局部重绘 | `diffusion_models/minimax_h3_image_pruned_int8_convrot` + `vae/minimax_h3_image_vae_fp16` | `Comfy-Org/MiniMax-H3-Image` |
 | 模型放大 | `relayvsr_x2…` + `relayvsr_flash_vae_x2_fp32`；`seedvr2_{3b,7b}…` + `seedvr2_ema_vae_fp16` | `Comfy-Org/RelayVSR`、`Comfy-Org/SeedVR2` |
 | 模型放大：TaoMate-RefVSR（视频到 2K，tela 0.5.24 起） | `adapter.safetensors` → `loras/taomate_refvsr_adapter`、`upsampler.safetensors` → `latent_upscale_models/taomate_refvsr_upsampler`（体检页一键下载会改好名字），还要有 Ref2VA | `TaoLiveAIGC/TaoMate-RefVSR` |
-| Ideogram 4.6 出图、改图 | `diffusion_models/ideogram_4.6_int8_convrot`、`text_encoders/qwen3vl_8b_int8_convrot`、`vae/flux2-vae` | `ideogram-ai/Ideogram-4.6-dev-Comfy`（要登录并同意非商用许可） |
+| Ideogram 4.6 出图、改图、局部重绘（改动幅度和局部重绘要 tela 0.5.24） | `diffusion_models/ideogram_4.6_int8_convrot`、`text_encoders/qwen3vl_8b_int8_convrot`、`vae/flux2-vae` | `ideogram-ai/Ideogram-4.6-dev-Comfy`（要登录并同意非商用许可） |
 | 视频换人 / 视频编辑 | `diffusion_models/viggle_remake_{swap,edit}_pruned_int8_convrot` | `Viggle/Viggle-Remake`（`int8/` 下） |
 | 结构控制 | `model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot` | `Comfy-Org/MiniMax-H3` |
 | 超清 | `latent_upscale_models/minimax_h3_latent_upscaler_3d_conv_v1_bf16` | `LBH-123-AI/Minimax_h3_latent_Upscaler` |
@@ -96,6 +96,7 @@ bin/workbench                    # 启动并打开浏览器；数据放在源码
   ![标准与超清对比](docs/img/result-ultra.webp)
 
 - **提升画质**：「二采」在更高分辨率上低力度重画一遍；「模型放大」选倍数和模型（SeedVR2 补细节，RelayVSR 快，TaoMate-RefVSR 把视频 2× 放大到 2K、用原作品的参考图补细节）。可以在生成前选好，出片后自动排队。
+- **改图 / 局部重绘**：改图的「改动幅度」选「自由改」时原图只当参考；选「中」「贴近原图」会在原图上改，构图和颜色基本不变，结果和原图一样大。局部重绘先在原图上涂出要改的地方（可以撤销、擦掉），只重画涂到的部分；要改的地方很小（脸、手、小字）时打开「细节放大重画」。
 - **续拍**：锁住视频最后 1.6 秒的画面和声音接着拍。2.3 秒的纸船视频续了 3.5 秒，前 4 张是原视频：
 
   ![续拍](docs/img/result-extend.webp)

@@ -240,6 +240,9 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 		}
 	default:
 		for _, m := range mats {
+			if r.ID == "inpaint" && m.Slot == "source" { // the canvas under the mask (editOptions), not a reference
+				continue
+			}
 			ref := m.Path
 			if prof.Auto && m.Kind == "image" { // native H3-Image: references enter the VAE at 1024-2048 short edge
 				size, err := pl.h3ImageRefSize(m.Path)
@@ -381,6 +384,10 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 		if r.Kind == "video" {
 			body["audio"] = "none" // the original soundtrack is copied back afterwards
 		}
+	}
+	opts, err = pl.editOptions(r, plan, p, body, opts)
+	if err != nil {
+		return nil, err
 	}
 	opts = pl.speedOptions(r, plan, p, body, opts, ideo)
 	if len(opts) > 0 {

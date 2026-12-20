@@ -437,7 +437,7 @@ func (s *Service) editSource(j *model.Job) map[string]any {
 	switch {
 	case model.Truthy(j.Params["frame_src"]):
 		ref = "d:" + j.ID + "_frame.png"
-	case j.Recipe == "imgedit":
+	case j.Recipe == "imgedit" || j.Recipe == "inpaint":
 		if src := j.Params.Inputs()["source"]; len(src) > 0 {
 			ref = src[0]
 		}

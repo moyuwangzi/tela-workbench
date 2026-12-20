@@ -138,7 +138,7 @@ var slotRecipes = []struct {
 	{"ref2va", []string{"ref", "motion"}},
 	{"swap", []string{"swap"}},
 	{"vedit", []string{"vedit"}},
-	{"image", []string{"imgedit"}}, // 改图 needs the native MiniMax-H3-Image (出图 can fall back to the video models)
+	{"image", []string{"imgedit", "inpaint"}}, // 改图 / 局部重绘 need the image model (出图 can fall back to the video ones)
 }
 
 // FixedSlots are Viggle Remake: fixed checkpoints, no LoRA.

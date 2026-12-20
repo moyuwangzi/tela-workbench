@@ -78,7 +78,7 @@ func (r Rules) Describe(eng settings.Engine) About {
 		recipes["image"] = true
 	}
 	if img && ok["image"] {
-		recipes["imgedit"] = true
+		recipes["imgedit"], recipes["inpaint"] = true, true
 	}
 	if video && r.ControlNetFile() != "" {
 		recipes["control"] = true

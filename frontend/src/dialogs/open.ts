@@ -1,7 +1,7 @@
 // Opening the shared dialogs. They load on first use (and this keeps the card ↔ viewer imports one-way).
 import { defineAsyncComponent } from "vue";
 import { openDialog } from "../lib/dialogs";
-import type { Job, TelaMeta } from "../lib/types";
+import type { Job, Media, TelaMeta } from "../lib/types";
 import type { TakeCtx } from "../components/TakeCard.vue";
 import type { PickedItem } from "./PickExisting.vue";
 
@@ -36,3 +36,8 @@ export const pickExisting = (opts: { title: string; kinds: string[]; room?: numb
 const TelaSpec = defineAsyncComponent(() => import("./TelaSpec.vue"));
 /** the settings a tela-made file carries */
 export const telaSpec = (meta: TelaMeta) => openDialog(TelaSpec, { meta });
+
+const MaskEditor = defineAsyncComponent(() => import("./MaskEditor.vue"));
+/** 局部重绘: paint where the original is redrawn; resolves with the saved mask (undefined when closed) */
+export const paintMask = (src: string, width: number, height: number, mask?: string | null) =>
+  openDialog<Media>(MaskEditor, { src, width, height, mask });
