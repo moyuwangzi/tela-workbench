@@ -1344,5 +1344,7 @@
 "不需要「必需」那组。非商用许可：先在 Hugging Face 打开模型页、登录并同意许可，再在「设置 › 下载模型」填 token。": "Doesn't need the Required set. Non-commercial license: open the model page on Hugging Face, sign in and accept the license, then enter your token in Settings › Download models.",
 "超清（潜空间放大，还要有 FL2VA 或 Ref2VA）": "Ultra (latent upscaler; needs FL2VA or Ref2VA too)",
 "模型放大：RelayVSR 2×（快）": "Model upscaling: RelayVSR 2× (fast)",
-"模型放大：SeedVR2 3B（细节更好，慢一些）": "Model upscaling: SeedVR2 3B (better detail, slower)"
+"模型放大：SeedVR2 3B（细节更好，慢一些）": "Model upscaling: SeedVR2 3B (better detail, slower)",
+"生成的图片会出现在这里。": "Rendered images appear here.",
+"生成的视频会出现在这里。": "Rendered videos appear here."
 }

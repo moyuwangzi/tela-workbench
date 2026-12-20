@@ -1344,5 +1344,7 @@
 "不需要「必需」那组。非商用许可：先在 Hugging Face 打开模型页、登录并同意许可，再在「设置 › 下载模型」填 token。": "No necesita el grupo Obligatorio. Licencia no comercial: abre la página del modelo en Hugging Face, inicia sesión y acepta la licencia; luego introduce tu token en Ajustes › Descargar modelos.",
 "超清（潜空间放大，还要有 FL2VA 或 Ref2VA）": "Ultra (ampliación latente; requiere también FL2VA o Ref2VA)",
 "模型放大：RelayVSR 2×（快）": "Ampliación con modelo: RelayVSR 2× (rápido)",
-"模型放大：SeedVR2 3B（细节更好，慢一些）": "Ampliación con modelo: SeedVR2 3B (más detalle, más lento)"
+"模型放大：SeedVR2 3B（细节更好，慢一些）": "Ampliación con modelo: SeedVR2 3B (más detalle, más lento)",
+"生成的图片会出现在这里。": "Las imágenes generadas aparecen aquí.",
+"生成的视频会出现在这里。": "Los vídeos generados aparecen aquí."
 }

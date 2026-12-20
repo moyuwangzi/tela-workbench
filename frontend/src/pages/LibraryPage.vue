@@ -13,6 +13,7 @@ import { ask, confirmDialog } from "../dialogs/confirm";
 import { openViewer } from "../dialogs/open";
 import { api, download, errText } from "../lib/api";
 import { ago, timecode } from "../lib/format";
+import { createPath, kindOf } from "../lib/createKind";
 import { handoff } from "../lib/handoff";
 import { t } from "../lib/i18n";
 import { RECIPE_NAME, STATUS_TEXT } from "../lib/labels";
@@ -43,7 +44,7 @@ const sel = useSelection(() => shown.value.filter((j) => !isActive(j)).map((j) =
 watch(shown, () => sel.prune());
 const picked = () => jobs.jobs.filter((j) => sel.has(j.id));
 
-const open = (j: Job) => openViewer(j, { onReuse: (x) => { handoff.value = { type: "reuse", job: x }; router.push("/create"); } });
+const open = (j: Job) => openViewer(j, { onReuse: (x) => { handoff.value = { type: "reuse", job: x }; router.push(createPath(kindOf(x.recipe, x.kind))); } });
 
 async function removeOne(j: Job) {
   if (!(await ask(t("删除「{v}」？文件会一起删掉，无法恢复。", { v: j.title || j.id }), t("删除")))) return;

@@ -2,6 +2,7 @@
 // A file tela rendered carries its settings: show them, and offer to start a new take from them.
 import AppDialog from "../components/AppDialog.vue";
 import { timecode } from "../lib/format";
+import { createPath } from "../lib/createKind";
 import { handoff } from "../lib/handoff";
 import { t } from "../lib/i18n";
 import type { TelaMeta } from "../lib/types";
@@ -25,7 +26,7 @@ function use() {
   handoff.value = { type: "reuse", job: { recipe: m.recipe!, tela_request: { seed: m.seed ?? -1 },
     params: { prompt: m.prompt, negative: m.negative, steps: m.steps ?? "", cfg: m.cfg ?? "",
       seconds: m.seconds || 5, aspect: nearestAspect(m.width, m.height, m.seconds ? 6 : ASPECTS.length) } } };
-  router.push("/create");
+  router.push(createPath(m.seconds ? "video" : "image"));
 }
 </script>
 

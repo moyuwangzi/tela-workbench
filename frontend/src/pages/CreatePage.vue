@@ -1,8 +1,8 @@
 <script setup lang="ts">
-// 创作: pick what to make, drop materials into named slots, let the AI write the prompt, render.
-// One draft per recipe is kept in this browser.
+// 视频 / 图片 (one page each, kind): pick what to make, drop materials into named slots, let the AI write the
+// prompt, render. One draft per recipe is kept in this browser.
 import { computed, onBeforeUnmount, reactive, ref, watch, watchEffect } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import BusyButton from "../components/BusyButton.vue";
 import ScaleRow from "../components/ScaleRow.vue";
 import Seg from "../components/Seg.vue";
@@ -12,6 +12,7 @@ import SlotCard from "../components/create/SlotCard.vue";
 import GuideDialog from "../dialogs/GuideDialog.vue";
 import { pickExisting } from "../dialogs/open";
 import { api, errText, runTask, upload } from "../lib/api";
+import { type CreateKind, createPath, kindOf, rememberKind } from "../lib/createKind";
 import { openDialog } from "../lib/dialogs";
 import { type Draft, loadDrafts, saveDrafts } from "../lib/drafts";
 import { framesFor, moveItem, sizeFor, sizeShort, timecode } from "../lib/format";
@@ -45,15 +46,20 @@ function blank(r: Recipe): Draft {
 const refsOf = (inputs: Record<string, Media[]>) =>
   Object.fromEntries(Object.entries(inputs).map(([k, v]) => [k, (v || []).map((m) => m.ref)]));
 
+const props = defineProps<{ kind: CreateKind }>();
+rememberKind(props.kind);
+const lastKey = props.kind === "image" ? "_last_image" : "_last_video";
 const route = useRoute();
+const router = useRouter();
 const jobs = useJobs();
 const spec = await jobs.recipes();
+const recipes = spec.recipes.filter((r) => r.kind === props.kind);
 const drafts = reactive(loadDrafts());
-const want = String(route.query.r || drafts._last || "");
-const current = ref<Recipe>(spec.recipes.find((r) => r.id === want) || spec.recipes[0]);
+const pick = (id: unknown) => recipes.find((r) => r.id === String(id || ""));
+const current = ref<Recipe>(pick(route.query.r) || pick(drafts[lastKey]) || pick(drafts._last) || recipes[0]);
 if (!drafts[current.value.id]) drafts[current.value.id] = blank(current.value);
 const st = computed<Draft>(() => drafts[current.value.id]);
-watch(drafts, () => { drafts._last = current.value.id; saveDrafts(drafts); }, { deep: true });
+watch(drafts, () => { drafts[lastKey] = current.value.id; saveDrafts(drafts); }, { deep: true });
 const composer = ref<HTMLElement>();
 
 let canDo: Set<string> | null = null;
@@ -63,7 +69,7 @@ function switchTo(r: Recipe, state?: Draft) {
   if (state) drafts[r.id] = state;
   else if (!drafts[r.id]) drafts[r.id] = blank(r);
   current.value = r;
-  drafts._last = r.id;
+  drafts[lastKey] = r.id;
 }
 const isVideo = computed(() => current.value.kind === "video");
 
@@ -284,12 +290,18 @@ async function useTake(recipe: string, ref: string) {
 }
 function consume(h: Handoff | null) {
   if (!h) return;
+  const k = h.type === "reuse" ? kindOf(h.job.recipe, h.job.kind) : kindOf(h.recipe);
+  if (k !== props.kind) { // belongs on the other page: hand it on
+    handoff.value = h;
+    router.push(createPath(k));
+    return;
+  }
   if (h.type === "reuse") reuse(h.job); else useTake(h.recipe, h.ref);
 }
 const stopHandoff = watch(handoff, (h) => { if (h) consume(takeHandoff()); }, { immediate: true });
 onBeforeUnmount(stopHandoff);
 
-const tray = computed(() => jobs.jobs.filter((j) => !j.project && j.kind !== "film").slice(0, 16));
+const tray = computed(() => jobs.jobs.filter((j) => !j.project && j.kind === props.kind).slice(0, 16));
 // AI 改首帧 finished: put it into that draft's slot
 watch(() => jobs.jobs, () => {
   for (const [, d] of Object.entries(drafts)) {
@@ -310,8 +322,8 @@ jobs.refresh();
 <template>
   <div class="create">
     <nav class="recipes" :aria-label="t('配方')">
-      <h1>{{ t("创作") }}</h1>
-      <button v-for="r in spec.recipes" :key="r.id" :class="['recipe', { off: canDo && !canDo.has(r.id), on: r.id === current.id }]" :data-id="r.id"
+      <h1>{{ kind === "image" ? t("图片") : t("视频") }}</h1>
+      <button v-for="r in recipes" :key="r.id" :class="['recipe', { off: canDo && !canDo.has(r.id), on: r.id === current.id }]" :data-id="r.id"
         :title="canDo && !canDo.has(r.id) ? t('「设置」里还没有配好这个玩法要用的模型') : undefined" @click="switchTo(r)">
         <b>{{ r.name }}</b><span>{{ canDo && !canDo.has(r.id) ? t("设置里没有配好它要用的模型") : r.blurb }}</span>
       </button>
@@ -452,7 +464,7 @@ jobs.refresh();
 
     <aside class="tray">
       <div class="tray-head"><h2>{{ t("最近的结果") }}</h2><a class="btn small ghost" href="#/library">{{ t("全部作品") }}</a></div>
-      <TakeList :jobs="tray" :ctx="{ onReuse: reuse }" :empty="t('生成的图片和视频会出现在这里。') + '\n' + t('渲染时这里会显示计时和进度。')" />
+      <TakeList :jobs="tray" :ctx="{ onReuse: reuse }" :empty="(kind === 'image' ? t('生成的图片会出现在这里。') : t('生成的视频会出现在这里。')) + '\n' + t('渲染时这里会显示计时和进度。')" />
     </aside>
   </div>
 </template>

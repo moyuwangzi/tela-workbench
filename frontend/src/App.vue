@@ -20,7 +20,8 @@ const view = ref<HTMLElement>();
 
 // the rail's sections; 演员 / 场景 / 道具 share one page
 const PAGES: [string, string, string][] = [
-  ["create", t("创作"), '<path d="M4 18 15 7l2 2L6 20H4z M14 4l6 6"/>'],
+  ["video", t("视频"), '<rect x="3" y="6" width="13" height="12" rx="2"/><path d="m16 10.5 5-3v9l-5-3z"/>'],
+  ["image", t("图片"), '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.8"/><path d="m4 18 5.5-5.5 4 4 2.5-2.5L20 18"/>'],
   ["director", t("导演"), '<rect x="3" y="9" width="18" height="11" rx="1.5"/><path d="M3 9l3-5h3l-3 5m3 0 3-5h3l-3 5m3 0 3-5h3"/>'],
   ["actors", t("演员"), '<circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-4 3.6-6 7-6s6.2 2 7 6"/>'],
   ["scenes", t("场景"), '<path d="M3 19 9 10l4 5 3-3.5L21 19z"/><circle cx="16.5" cy="6.5" r="1.8"/>'],
@@ -29,7 +30,7 @@ const PAGES: [string, string, string][] = [
   ["uploads", t("素材"), '<path d="M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/><path d="M12 15V4m-4.5 4.5L12 4l4.5 4.5"/>'],
   ["settings", t("设置"), '<circle cx="12" cy="12" r="3"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M4.9 19.1 7 17m10-10 2.1-2.1"/>'],
 ];
-const section = computed(() => ({ studio: "director", checkup: "settings" } as Record<string, string>)[String(route.name)] || String(route.name || "create"));
+const section = computed(() => ({ studio: "director", checkup: "settings" } as Record<string, string>)[String(route.name)] || String(route.name || "video"));
 const afterNav = () => view.value?.focus({ preventScroll: true });
 // a page that fails to load says so in place of the page
 const pageError = ref<string | null>(null);
@@ -104,7 +105,7 @@ onMounted(() => {
   // 体检: open it by itself when something the workbench needs is missing (once per new problem), unless the
   // page was opened at a specific place
   Promise.all([api("api/checkup"), router.isReady()]).then(([r]) => {
-    if (checkupShouldOpen(r) && route.path === "/create") router.replace("/checkup");
+    if (checkupShouldOpen(r) && ["/create", "/video", "/image"].includes(route.path)) router.replace("/checkup");
   }).catch(() => {});
   loadUpdate().catch(() => {}); // the server asks GitHub at most once a day, and only if allowed
 });

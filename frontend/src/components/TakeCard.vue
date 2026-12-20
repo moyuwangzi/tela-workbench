@@ -16,6 +16,7 @@ import Glyph from "./Glyph.vue";
 import { api, errText } from "../lib/api";
 import { closeAllDialogs } from "../lib/dialogs";
 import { clock, timecode } from "../lib/format";
+import { createPath, kindOf } from "../lib/createKind";
 import { handoff } from "../lib/handoff";
 import { t } from "../lib/i18n";
 import { RECIPE_NAME, STATUS_TEXT } from "../lib/labels";
@@ -88,7 +89,8 @@ const parent = computed(() => (props.job.parent ? jobs.byId.get(props.job.parent
 function useIn(recipe: string) {
   closeAllDialogs();
   handoff.value = { type: "use", recipe, ref: props.job.ref! };
-  if (router.currentRoute.value.name !== "create") router.push("/create");
+  const to = createPath(kindOf(recipe));
+  if (router.currentRoute.value.path !== to) router.push(to);
 }
 
 // the rest sit behind ⋯ so a card shows one or two clear actions, not a row of small words

@@ -28,7 +28,8 @@ export interface Draft {
   dials?: { name: string; strength: number }[];
   pinJob?: string | null;
 }
-export type Drafts = Record<string, Draft> & { _last?: string };
+// _last: the recipe open last (before 视频 and 图片 were two pages); _last_video / _last_image: per page
+export type Drafts = Record<string, Draft> & { _last?: string; _last_video?: string; _last_image?: string };
 
 export function loadDrafts(): Drafts {
   try { return JSON.parse(localStorage.getItem(DRAFT_KEY) || "null") || {}; } catch { return {}; }
