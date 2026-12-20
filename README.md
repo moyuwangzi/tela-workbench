@@ -78,6 +78,7 @@ bin/workbench                    # 启动并打开浏览器；数据放在源码
 | 全能参考 / 动作迁移 / 导演台 | `diffusion_models/minimax_h3_ref2va_pruned_int8_convrot` + `loras/pika_h3_flex_ref2va_v1_bf16` | `Comfy-Org/MiniMax-H3` |
 | 原生高清出图、改图 | `diffusion_models/minimax_h3_image_pruned_int8_convrot` + `vae/minimax_h3_image_vae_fp16` | `Comfy-Org/MiniMax-H3-Image` |
 | 模型放大 | `relayvsr_x2…` + `relayvsr_flash_vae_x2_fp32`；`seedvr2_{3b,7b}…` + `seedvr2_ema_vae_fp16` | `Comfy-Org/RelayVSR`、`Comfy-Org/SeedVR2` |
+| 模型放大：TaoMate-RefVSR（视频到 2K，tela 0.5.24 起） | `adapter.safetensors` → `loras/taomate_refvsr_adapter`、`upsampler.safetensors` → `latent_upscale_models/taomate_refvsr_upsampler`（体检页一键下载会改好名字），还要有 Ref2VA | `TaoLiveAIGC/TaoMate-RefVSR` |
 | Ideogram 4.6 出图、改图 | `diffusion_models/ideogram_4.6_int8_convrot`、`text_encoders/qwen3vl_8b_int8_convrot`、`vae/flux2-vae` | `ideogram-ai/Ideogram-4.6-dev-Comfy`（要登录并同意非商用许可） |
 | 视频换人 / 视频编辑 | `diffusion_models/viggle_remake_{swap,edit}_pruned_int8_convrot` | `Viggle/Viggle-Remake`（`int8/` 下） |
 | 结构控制 | `model_patches/minimax_h3_fun_controlnet_union_2.0_pruned_int8_convrot` | `Comfy-Org/MiniMax-H3` |
@@ -94,7 +95,7 @@ bin/workbench                    # 启动并打开浏览器；数据放在源码
 
   ![标准与超清对比](docs/img/result-ultra.webp)
 
-- **提升画质**：「二采」在更高分辨率上低力度重画一遍；「模型放大」选倍数和模型（SeedVR2 补细节，RelayVSR 快）。可以在生成前选好，出片后自动排队。
+- **提升画质**：「二采」在更高分辨率上低力度重画一遍；「模型放大」选倍数和模型（SeedVR2 补细节，RelayVSR 快，TaoMate-RefVSR 把视频 2× 放大到 2K、用原作品的参考图补细节）。可以在生成前选好，出片后自动排队。
 - **续拍**：锁住视频最后 1.6 秒的画面和声音接着拍。2.3 秒的纸船视频续了 3.5 秒，前 4 张是原视频：
 
   ![续拍](docs/img/result-extend.webp)

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/moyuwangzi/tela-workbench/internal/apperr"
@@ -233,6 +234,9 @@ func (r *Runner) upscale(ctx context.Context, j *model.Job) error {
 	}
 	name := p.Str("upscale_model")
 	scale := p.Num("upscale_scale", 2.0)
+	if name == media.RefVSR {
+		return r.refvsrUpscale(ctx, j, src, out)
+	}
 	if media.IsTela(name) {
 		return r.telaUpscale(ctx, j, media.TelaSpec(name, scale), name, src, out)
 	}
@@ -308,10 +312,91 @@ func (r *Runner) upscaleScript() (string, error) {
 // telaUpscale runs tela's own upscalers (SeedVR2 / RelayVSR); keeps fps and audio.
 func (r *Runner) telaUpscale(ctx context.Context, j *model.Job, alias, name, src, out string) error {
 	r.stage(j, "放大中（"+media.Upscalers{Models: r.Cfg.ModelDirs()}.Info(name).Label+"）")
+	if err := r.runTela(ctx, out, "-i", src, "--upscaler", alias, "-o", out); err != nil {
+		return err
+	}
+	j.TelaRequest = map[string]any{"upscaler": alias, "source": j.Params.Str("upscale_src")}
+	j.Output = filepath.Base(out)
+	return nil
+}
+
+// refvsrPrompt describes the take when it has no prompt of its own (an imported video).
+const refvsrPrompt = "A sharp, detailed, high-quality video."
+
+// refvsrUpscale takes a video 2× with TaoMate-RefVSR: the Ref2VA model with its LoRA, its latent upsampler
+// on the take as the canvas, the take's prompt and reference pictures. tela keeps the frames and the sound.
+func (r *Runner) refvsrUpscale(ctx context.Context, j *model.Job, src, out string) error {
+	r.stage(j, "放大中（TaoMate-RefVSR）")
+	dirs := r.Cfg.ModelDirs()
+	adapter, upsampler := media.Upscalers{Models: dirs}.RefVSRFiles()
+	if adapter == "" || upsampler == "" {
+		return apperr.User("放大失败：没有找到 TaoMate-RefVSR 的模型，到体检页下载")
+	}
+	ck := r.refvsrCheckpoint()
+	prompt := strings.TrimSpace(j.Params.Str("prompt"))
+	if prompt == "" {
+		prompt = refvsrPrompt
+	}
+	args := []string{"--checkpoint", ck, "--lora", adapter + ":1.0", "--latent-upscaler", upsampler + ":x2",
+		"--spark", "on", "--canvas", src}
+	refs := r.refvsrRefs(j)
+	for _, ref := range refs {
+		args = append(args, "--ref", ref)
+	}
+	args = append(args, "--prompt", prompt, "-o", out)
+	if err := r.runTela(ctx, out, args...); err != nil {
+		return err
+	}
+	j.TelaRequest = map[string]any{"upscaler": "refvsr", "checkpoint": filepath.Base(ck), "refs": len(refs),
+		"source": j.Params.Str("upscale_src")}
+	j.Output = filepath.Base(out)
+	return nil
+}
+
+// refvsrCheckpoint is the Ref2VA model RefVSR's LoRA was trained on: the official one when it is here, else
+// the one in the Ref2VA slot (full path: it may be in the ComfyUI folder).
+func (r *Runner) refvsrCheckpoint() string {
+	dirs := r.Cfg.ModelDirs()
+	if m := dirs.Glob("diffusion_models", "minimax_h3_ref2va*.safetensors"); len(m) > 0 {
+		return m[0]
+	}
+	ck := r.Rules.PairOf("ref2va", nil).Checkpoint
+	if p := dirs.Find("diffusion_models", ck); p != "" {
+		return p
+	}
+	return dirs.Ref("diffusion_models", ck)
+}
+
+// refvsrRefs are the take's own reference pictures (at most 3), which RefVSR uses for detail.
+func (r *Runner) refvsrRefs(j *model.Job) []string {
+	var out []string
+	var keys []string
+	in := j.Params.Inputs()
+	for k := range in {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		for _, ref := range in[k] {
+			p, err := r.Planner.Refs.Resolve(ref)
+			ext := strings.ToLower(filepath.Ext(p))
+			if err != nil || ext != ".png" && ext != ".jpg" && ext != ".jpeg" && ext != ".webp" {
+				continue
+			}
+			if out = append(out, p); len(out) == 3 {
+				return out
+			}
+		}
+	}
+	return out
+}
+
+// runTela runs one `tela render` with args until it has written out; the error is tela's last useful line.
+func (r *Runner) runTela(ctx context.Context, out string, args ...string) error {
 	if why := r.Cfg.TelaProblem(); why != "" {
 		return apperr.User("放大失败：%s", why)
 	}
-	cmd := config.Pinned(r.Cfg.CPUs, r.Cfg.TelaCommand("render", "-i", src, "--upscaler", alias, "-o", out))
+	cmd := config.Pinned(r.Cfg.CPUs, r.Cfg.TelaCommand(append([]string{"render"}, args...)...))
 	c := exec.CommandContext(ctx, cmd[0], cmd[1:]...)
 	c.Env = append(config.ChildEnv(r.Cfg.CPUs), r.Cfg.TelaVars()...)
 	pipe, err := c.StdoutPipe()
@@ -352,8 +437,6 @@ func (r *Runner) telaUpscale(ctx context.Context, j *model.Job, alias, name, src
 		}
 		return apperr.User("放大失败：%s", msg)
 	}
-	j.TelaRequest = map[string]any{"upscaler": alias, "source": j.Params.Str("upscale_src")}
-	j.Output = filepath.Base(out)
 	return nil
 }
 

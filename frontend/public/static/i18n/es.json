@@ -1367,5 +1367,13 @@
 "两个视频模型用不同 LoRA 时不用重启引擎": "sin reiniciar el motor cuando los dos modelos de vídeo usan LoRA distintas",
 "步数缓存（LiteCa），25 步视频快约 1.7 倍": "caché de pasos (LiteCa): vídeos de 25 pasos unas 1,7 veces más rápidos",
 "能用，但这些功能要更新 tela 才有：": "Funciona, pero esto necesita un tela más reciente:",
-"要 tela {0}：{1}": "necesita tela {0}: {1}"
+"要 tela {0}：{1}": "necesita tela {0}: {1}",
+"只能放大视频": "Solo vídeos",
+"最大放大到长边 {n}，这个作品太大": "Llega hasta {n} en el lado largo: esta toma es demasiado grande",
+"模型放大：TaoMate-RefVSR 2×（视频到 2K，还要有 Ref2VA）": "Ampliar: TaoMate-RefVSR 2× (vídeos a 2K, necesita también Ref2VA)",
+"要 tela 0.5.24；许可证和 MiniMax-H3 相同（minimax-h3-community）": "Necesita tela 0.5.24; misma licencia que MiniMax-H3 (minimax-h3-community)",
+"只放大视频，到 2K：参考原作品的图片补细节，比 SeedVR2 7B 快（要 tela 0.5.24）": "Solo vídeos, a 2K: recupera detalle con las imágenes de referencia de la toma, más rápido que SeedVR2 7B (necesita tela 0.5.24)",
+"{0} 只能放大视频": "{0} solo amplía vídeos",
+"{0} 最大放大到长边 {1}，这个作品放大 {2} 倍会超过": "{0} llega hasta {1} en el lado largo; esta toma a {2}× lo superaría",
+"放大失败：没有找到 TaoMate-RefVSR 的模型，到体检页下载": "La ampliación falló: faltan los modelos de TaoMate-RefVSR; descárgalos en la página de revisión"
 }

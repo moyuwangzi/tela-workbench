@@ -44,6 +44,7 @@ const (
 	h3       = "Comfy-Org/MiniMax-H3"
 	viggle   = "Viggle/Viggle-Remake"
 	ideogram = "ideogram-ai/Ideogram-4.6-dev-Comfy"
+	refvsr   = "TaoLiveAIGC/TaoMate-RefVSR"
 )
 
 // Groups are the sets the 体检 page offers (sizes from the repositories, December 2026).
@@ -91,6 +92,12 @@ var Groups = []Group{
 		{"Comfy-Org/RelayVSR", "diffusion_models/relayvsr_x2_lightx2v_int8_convrot.safetensors", 5_160_000_000, []string{"relayvsr_x2*"}, ""},
 		{"Comfy-Org/RelayVSR", "vae/relayvsr_flash_vae_x2_fp32.safetensors", 130_000_000, []string{"relayvsr_flash_vae_x2*"}, ""},
 	}},
+	{ID: "refvsr", Name: "模型放大：TaoMate-RefVSR 2×（视频到 2K，还要有 Ref2VA）", Files: []File{
+		{Repo: refvsr, Path: "loras/taomate_refvsr_adapter.safetensors", Size: 2_480_974_048, Alts: []string{"*refvsr*adapter*"},
+			From: "adapter.safetensors"},
+		{Repo: refvsr, Path: "latent_upscale_models/taomate_refvsr_upsampler.safetensors", Size: 1_382_224_896,
+			Alts: []string{"*refvsr*upsampler*"}, From: "upsampler.safetensors"},
+	}, Note: "要 tela 0.5.24；许可证和 MiniMax-H3 相同（minimax-h3-community）"},
 	{ID: "seedvr2", Name: "模型放大：SeedVR2 3B（细节更好，慢一些）", Files: []File{
 		{Repo: "Comfy-Org/SeedVR2", Path: "diffusion_models/seedvr2_3b_int8_convrot.safetensors", Size: 3_460_000_000, Alts: []string{"seedvr2_3b*"}},
 		{Repo: "Comfy-Org/SeedVR2", Path: "vae/seedvr2_ema_vae_fp16.safetensors", Size: 500_000_000, Alts: []string{"seedvr2_ema_vae*", "ema_vae_fp16*"}},

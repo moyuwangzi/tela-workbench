@@ -132,6 +132,7 @@ type Task struct {
 
 type target struct {
 	url, name, folder string
+	rename            bool // name is what to save it as, whatever the site calls it
 }
 
 // Service runs the downloads (in the web process: they need no GPU).
@@ -342,12 +343,21 @@ func newID() string {
 
 // Start checks a link and starts fetching it; folder "" = guess.
 func (s *Service) Start(ctx context.Context, link, folder string) (Task, error) {
+	return s.StartAs(ctx, link, folder, "")
+}
+
+// StartAs is Start saving the file as name ("" = the name the site gives): the 体检 page renames files whose
+// own name says nothing (TaoMate-RefVSR's adapter.safetensors).
+func (s *Service) StartAs(ctx context.Context, link, folder, name string) (Task, error) {
 	if folder != "" && !knownFolder(folder) {
 		return Task{}, fail("未知的文件夹")
 	}
 	tg, err := s.resolve(ctx, link)
 	if err != nil {
 		return Task{}, err
+	}
+	if name != "" {
+		tg.name, tg.rename = name, true
 	}
 	t := &Task{ID: newID(), URL: strings.TrimSpace(link), Name: tg.name, Status: "running", Started: now()}
 	if folder != "" {
@@ -430,6 +440,9 @@ func (s *Service) download(ctx context.Context, t *Task, tg target, chosen strin
 		return fail("下载失败（HTTP %d）", resp.StatusCode)
 	}
 	name := filename(resp, tg.name)
+	if tg.rename {
+		name = tg.name
+	}
 	low := strings.ToLower(name)
 	if !(strings.HasSuffix(low, ".safetensors") || strings.HasSuffix(low, ".pth")) || !nameRE.MatchString(name) {
 		return fail("「%s」不是模型文件，只接受 .safetensors 和 .pth", name)

@@ -17,7 +17,7 @@ const scale = ref(pickScale(props.info, props.job));
     <template v-else>
       <ScaleRow v-model="scale" :info="info" :job="job" />
       <div v-if="info.upscalers.length" class="upscale-models">
-        <ModelList :info="info" :scale="scale" :selected="selected" @pick="(u) => emit('model', u, scale!)" />
+        <ModelList :info="info" :scale="scale" :selected="selected" :job="job" @pick="(u) => emit('model', u, scale!)" />
       </div>
       <p v-else class="hint">{{ t("没有放大模型") }}</p>
     </template>

@@ -222,6 +222,18 @@ func (s *Service) UpscaleOf(src *model.Job, name string, after []string, scale f
 		}
 		return false
 	}
+	w, h := int(src.Width), int(src.Height)
+	if fit && name != "" && has(name) {
+		// queued ahead of time for a take this one cannot do (a still, too big, no factor that small): the
+		// best one that can
+		info, ok := ups.Info(name), false
+		for _, sc := range info.Scales {
+			ok = ok || sc <= scale && info.Fits(src.Kind, w, h, sc) == ""
+		}
+		if !ok {
+			name = ""
+		}
+	}
 	if fit {
 		can := media.Scales
 		if name != "" && has(name) {
@@ -251,7 +263,7 @@ func (s *Service) UpscaleOf(src *model.Job, name string, after []string, scale f
 	}
 	if name == "" { // the best one that can do this factor
 		for _, n := range names {
-			if contains(ups.Info(n).Scales, scale) {
+			if info := ups.Info(n); contains(info.Scales, scale) && info.Fits(src.Kind, w, h, scale) == "" {
 				name = n
 				break
 			}
@@ -270,6 +282,9 @@ func (s *Service) UpscaleOf(src *model.Job, name string, after []string, scale f
 			can[i] = media.G(sc) + "×"
 		}
 		return nil, apperr.User("%s 只能放大 %s", info.Label, strings.Join(can, " / "))
+	}
+	if why := info.Fits(src.Kind, w, h, scale); why != "" {
+		return nil, apperr.User("%s", why)
 	}
 	p := passParams(src)
 	p["upscale_src"], p["upscale_model"], p["upscale_scale"] = "o:"+src.Output, name, scale

@@ -1,9 +1,10 @@
 // How much to upscale: factors (1.5× … 4×), and which upscalers can do each. Read from /api/engine at most
 // once a minute; the chosen factor is remembered in this browser.
 import { api } from "./api";
-import { trDeep } from "./i18n";
+import { t, trDeep } from "./i18n";
 
-export interface Upscaler { id: string; label: string; text: string; scales: number[] }
+// video_only: cannot take a still; max_side: the longest edge it makes (TaoMate-RefVSR: 2K)
+export interface Upscaler { id: string; label: string; text: string; scales: number[]; video_only?: boolean; max_side?: number }
 export interface UpscaleInfo { at: number; upscalers: Upscaler[]; scales: number[]; maxSide: { video: number; image: number } }
 interface SizedJob { width?: number; height?: number; kind?: string }
 
@@ -33,6 +34,16 @@ export function rememberScale(s: number): void {
 export function targetSize(w: number, h: number, s: number): [number, number] {
   const even = (n: number) => { n = Math.round(n); return n - (n % 2); };
   return [even(w * s), even(h * s)];
+}
+
+/** why an upscaler cannot take a take at a factor ("" = it can) */
+export function unfit(u: Upscaler, job: SizedJob | null, scale: number): string {
+  if (!u.scales.includes(scale)) return t("只能放大 {list}", { list: u.scales.map(fmtScale).join(" / ") });
+  if (u.video_only && job?.kind === "image") return t("只能放大视频");
+  if (u.max_side && job?.width && job.height && Math.max(job.width, job.height) * scale > u.max_side + 0.5) {
+    return t("最大放大到长边 {n}，这个作品太大", { n: u.max_side });
+  }
+  return "";
 }
 
 /** the factors that fit a take (a video up to 4K, a still up to 8K) */

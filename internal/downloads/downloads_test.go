@@ -226,6 +226,22 @@ func TestDownloads(t *testing.T) {
 }
 
 // A token typed into the page wins over local.env's; the listing says where each comes from, never the value.
+// StartAs saves under the name given, whatever the site calls the file (the 体检 page's TaoMate-RefVSR files).
+func TestStartAs(t *testing.T) {
+	s, _, _ := fake(t)
+	tk, err := s.StartAs(context.Background(), "https://huggingface.co/me/repo/blob/v2/big%20model.safetensors",
+		"latent_upscale_models", "renamed_upsampler.safetensors")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := wait(t, s, tk.ID); got.Status != "done" || got.Name != "renamed_upsampler.safetensors" {
+		t.Fatalf("done: %+v", got)
+	}
+	if _, err := os.Stat(filepath.Join(s.Models, "latent_upscale_models", "renamed_upsampler.safetensors")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestSavedTokens(t *testing.T) {
 	s, rec, _ := fake(t)
 	s.Saved = func() (string, string) { return "hf-from-page", "civ-from-page" }

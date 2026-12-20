@@ -112,7 +112,11 @@ func (s *Server) downloadGroup(ctx context.Context, id string) (any, error) {
 		if f.Found != "" {
 			continue
 		}
-		t, err := s.Downloads.Start(ctx, f.URL, f.Folder())
+		as := "" // saved under the name the 体检 page looks for, when the repository's says nothing
+		if f.From != "" && filepath.Base(f.From) != filepath.Base(f.Path) {
+			as = filepath.Base(f.Path)
+		}
+		t, err := s.Downloads.StartAs(ctx, f.URL, f.Folder(), as)
 		if err != nil {
 			problems = append(problems, fmt.Sprintf("%s：%v", filepath.Base(f.Path), err))
 			continue

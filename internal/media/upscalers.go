@@ -2,6 +2,7 @@ package media
 
 import (
 	"encoding/json"
+	"fmt"
 	"math"
 	"os"
 	"path/filepath"
@@ -25,10 +26,18 @@ type telaUpscaler struct {
 	spec  string // how a factor becomes the tela spec; %s = the factor
 }
 
+// RefVSR is TaoMate-RefVSR (tela 0.5.24): a LoRA on the Ref2VA model and its own latent upsampler take a video
+// 2× (to 2K), helped by the take's reference pictures. Not an --upscaler: the runner gives it its own command.
+const RefVSR = "tela:refvsr"
+
+// RefVSRMaxSide is the longest edge it makes: 2K is what it was trained for (a 1080p take would need 4K).
+const RefVSRMaxSide = 2560
+
 // tela's own upscalers (`tela render -i … --upscaler <spec>`), best first. SeedVR2 restores at any size;
 // RelayVSR has one set of weights per factor.
 var telaUpscalers = []telaUpscaler{
 	{"tela:seedvr2-7b", map[float64]string{0: "seedvr2_7b"}, "SeedVR2 7B", "细节和皮肤纹理最好，也最慢", "seedvr2-7b:x%s"},
+	{RefVSR, nil, "TaoMate-RefVSR", "只放大视频，到 2K：参考原作品的图片补细节，比 SeedVR2 7B 快（要 tela 0.5.24）", ""},
 	{"tela:seedvr2", map[float64]string{0: "seedvr2_3b"}, "SeedVR2 3B", "补出真实细节，效果好，4 秒视频约 2 分钟", "seedvr2:x%s"},
 	{"tela:relayvsr", map[float64]string{2: "relayvsr_x2", 4: "relayvsr_x4"}, "RelayVSR", "快，4 秒视频不到 1 分钟，细节一般", "relayvsr-x%s"},
 }
@@ -36,7 +45,25 @@ var telaUpscalers = []telaUpscaler{
 // Upscalers lists what can upscale, best first.
 type Upscalers struct{ Models modeldirs.Dirs }
 
-func (u Upscalers) telaScales(files map[float64]string) []float64 {
+// RefVSRFiles are TaoMate-RefVSR's LoRA and upsampler (full paths), "" when one is missing.
+func (u Upscalers) RefVSRFiles() (adapter, upsampler string) {
+	if m := u.Models.Glob("loras", "*refvsr*adapter*.safetensors"); len(m) > 0 {
+		adapter = m[0]
+	}
+	if m := u.Models.Glob("latent_upscale_models", "*refvsr*upsampler*.safetensors"); len(m) > 0 {
+		upsampler = m[0]
+	}
+	return
+}
+
+func (u Upscalers) telaScales(t telaUpscaler) []float64 {
+	if t.id == RefVSR {
+		if a, b := u.RefVSRFiles(); a != "" && b != "" {
+			return []float64{2}
+		}
+		return []float64{}
+	}
+	files := t.files
 	have := map[float64]bool{}
 	for k, prefix := range files {
 		if len(u.Models.Glob("diffusion_models", globEscape(prefix)+"*.safetensors")) > 0 {
@@ -81,7 +108,7 @@ func NativeScale(name string) int {
 func (u Upscalers) List() []string {
 	out := []string{}
 	for _, t := range telaUpscalers {
-		if len(u.telaScales(t.files)) > 0 {
+		if len(u.telaScales(t)) > 0 {
 			out = append(out, t.id)
 		}
 	}
@@ -106,7 +133,21 @@ type UpscalerInfo struct {
 	Text   string    `json:"text"`
 	Scales []float64 `json:"scales"`
 	Native *int      `json:"native,omitempty"`
-	native bool
+	// VideoOnly: it cannot take a still; MaxSide: the longest edge it makes (0 = MaxSide of the kind)
+	VideoOnly bool `json:"video_only,omitempty"`
+	MaxSide   int  `json:"max_side,omitempty"`
+	native    bool
+}
+
+// Fits says why it cannot take a kind × size take at a factor ("" = it can).
+func (i UpscalerInfo) Fits(kind string, width, height int, scale float64) string {
+	if i.VideoOnly && kind == "image" {
+		return i.Label + " 只能放大视频"
+	}
+	if i.MaxSide > 0 && float64(max(width, height))*scale > float64(i.MaxSide)+0.5 {
+		return fmt.Sprintf("%s 最大放大到长边 %d，这个作品放大 %s 倍会超过", i.Label, i.MaxSide, G(scale))
+	}
+	return ""
 }
 
 // Info describes an upscaler. A model of its own factor can also stop short of it (the result is scaled
@@ -114,7 +155,11 @@ type UpscalerInfo struct {
 func (u Upscalers) Info(name string) UpscalerInfo {
 	for _, t := range telaUpscalers {
 		if t.id == name {
-			return UpscalerInfo{ID: name, Label: t.label, Text: t.text, Scales: u.telaScales(t.files)}
+			info := UpscalerInfo{ID: name, Label: t.label, Text: t.text, Scales: u.telaScales(t)}
+			if name == RefVSR {
+				info.VideoOnly, info.MaxSide = true, RefVSRMaxSide
+			}
+			return info
 		}
 	}
 	native := NativeScale(name)

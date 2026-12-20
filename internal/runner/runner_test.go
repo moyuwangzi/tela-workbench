@@ -16,6 +16,7 @@ import (
 
 	"github.com/moyuwangzi/tela-workbench/internal/config"
 	"github.com/moyuwangzi/tela-workbench/internal/jobs"
+	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/memguard"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/settings"
@@ -35,6 +36,17 @@ func TestMain(m *testing.M) {
 // fakeTela answers like tela serve: ready after a moment, videos done after two polls (never, for the prompt
 // "slow"), results copied from FAKE_TELA_CLIP / FAKE_TELA_PIC. Every request body is appended to FAKE_TELA_LOG.
 func fakeTela(args []string) {
+	if len(args) > 0 && args[0] == "render" { // a one-shot render (模型放大): log it, copy the clip to -o
+		logf, _ := os.OpenFile(os.Getenv("FAKE_TELA_LOG"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
+		fmt.Fprintf(logf, "RENDER %s\n", strings.Join(args, " "))
+		for i, a := range args {
+			if a == "-o" && i+1 < len(args) {
+				b, _ := os.ReadFile(os.Getenv("FAKE_TELA_CLIP"))
+				os.WriteFile(args[i+1], b, 0o644)
+			}
+		}
+		return
+	}
 	listen := ""
 	for i, a := range args {
 		if a == "--listen" && i+1 < len(args) {
@@ -432,5 +444,56 @@ func TestLoraSwapAndSpeed(t *testing.T) {
 				t.Errorf("liteca %v:\n%s", liteca, reqs)
 			}
 		})
+	}
+}
+
+// 模型放大 with TaoMate-RefVSR: the Ref2VA model, its LoRA and upsampler, the take as the canvas with its
+// prompt and reference picture; a still is refused.
+func TestRefVSRUpscale(t *testing.T) {
+	e := setup(t)
+	models := e.cfg.Models
+	os.WriteFile(filepath.Join(models, "loras", "taomate_refvsr_adapter.safetensors"), []byte("x"), 0o644)
+	os.MkdirAll(filepath.Join(models, "latent_upscale_models"), 0o755)
+	os.WriteFile(filepath.Join(models, "latent_upscale_models", "taomate_refvsr_upsampler.safetensors"), []byte("x"), 0o644)
+	e.start()
+	a := e.submit("ref", "video", model.Params{"prompt": "a dancer", "seconds": 2.0, "seed": 1.0,
+		"inputs": map[string]any{"refs": []any{"u:pic_916.png"}}})
+	take := e.wait(a.ID, model.Done, model.Failed)
+	if take.Status != model.Done {
+		t.Fatalf("take: %s", take.Error)
+	}
+	up, err := e.r.Jobs.UpscaleOf(take, media.RefVSR, nil, 2, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if done := e.wait(up.ID, model.Done, model.Failed); done.Status != model.Done {
+		t.Fatalf("upscale: %s", done.Error)
+	}
+	var render string
+	for _, l := range strings.Split(e.requests(), "\n") {
+		if strings.HasPrefix(l, "RENDER ") {
+			render = l
+		}
+	}
+	for _, want := range []string{"--checkpoint " + filepath.Join(models, "diffusion_models", "minimax_h3_ref2va_int8.safetensors"),
+		"--lora " + filepath.Join(models, "loras", "taomate_refvsr_adapter.safetensors") + ":1.0",
+		"--latent-upscaler " + filepath.Join(models, "latent_upscale_models", "taomate_refvsr_upsampler.safetensors") + ":x2",
+		"--spark on", "--canvas " + filepath.Join(e.cfg.Outputs, take.Output), "--ref " + filepath.Join(e.cfg.Uploads, "pic_916.png"),
+		"--prompt a dancer"} {
+		if !strings.Contains(render, want) {
+			t.Errorf("render lacks %q:\n%s", want, render)
+		}
+	}
+	still := &model.Job{ID: "s1", Kind: "image", Width: 1024, Height: 1024, Output: "s1.png", Params: model.Params{}}
+	if _, err := e.r.Jobs.UpscaleOf(still, media.RefVSR, nil, 2, false); err == nil || !strings.Contains(err.Error(), "只能放大视频") {
+		t.Errorf("a still: %v", err)
+	}
+	big := &model.Job{ID: "b1", Kind: "video", Width: 1920, Height: 1080, Output: "b1.mp4", Params: model.Params{}}
+	if _, err := e.r.Jobs.UpscaleOf(big, media.RefVSR, nil, 2, false); err == nil || !strings.Contains(err.Error(), "最大放大到长边 2560") {
+		t.Errorf("1080p: %v", err)
+	}
+	// queued ahead of time (fit): another upscaler takes over, or none when RefVSR is the only one
+	if j, err := e.r.Jobs.UpscaleOf(big, media.RefVSR, nil, 2, true); err == nil && j.Params["upscale_model"] == media.RefVSR {
+		t.Errorf("fit kept RefVSR for 1080p")
 	}
 }
