@@ -116,7 +116,7 @@ func TestInstalled(t *testing.T) {
 		t.Errorf("gpu: %+v", m["gpu"])
 	}
 	// an older tela works, with a note on what a newer one adds
-	if m["tela"].Status != Warn || m["tela"].Detail != "tela 0.5.21" || len(m["tela"].Lines) != 4 || len(m["tela"].Fixes) != 1 {
+	if m["tela"].Status != Warn || m["tela"].Detail != "tela 0.5.21" || len(m["tela"].Lines) != 1+len(newerTela) || len(m["tela"].Fixes) != 1 {
 		t.Errorf("tela: %+v", m["tela"])
 	}
 	if m["models"].Status != OK {

@@ -219,6 +219,12 @@ func (c *Client) download(ctx context.Context, path, out string, timeout time.Du
 	return os.Rename(tmp, out)
 }
 
+// Preview saves a running render's latest live preview picture (PNG, tela 0.5.26) into out. tela answers 404
+// before the first one and after the render.
+func (c *Client) Preview(ctx context.Context, vid, out string) error {
+	return c.download(ctx, "/v1/videos/"+vid+"/preview", out, 20*time.Second)
+}
+
 // GenerateVideo submits a render, follows its progress and downloads the result into out. cancelled is
 // polled with the progress; when it says so, the render is cancelled on the tela side too.
 func (c *Client) GenerateVideo(ctx context.Context, payload map[string]any, out string,

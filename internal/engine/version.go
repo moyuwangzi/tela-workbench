@@ -13,6 +13,9 @@ const (
 	TelaLiteCa         = "0.5.24" // --step-cache liteca
 	TelaRefVSR         = "0.5.24" // TaoMate-RefVSR through --latent-upscaler
 	TelaIdeogramCanvas = "0.5.24" // Ideogram 4.6 --canvas / --mask / --denoise
+	TelaIdleUnload     = "0.5.26" // tela serve --idle-unload-seconds: frees the GPU after a quiet spell
+	TelaLivePreview    = "0.5.26" // GET /v1/videos/{id}/preview: the render so far, while it runs
+	TelaPrefixNoiseAug = "0.6.0"  // prefix-noise-aug: a little noise on the frames a 续拍 carries over
 )
 
 var reVersion = regexp.MustCompile(`(\d+)\.(\d+)\.(\d+)`)

@@ -51,6 +51,9 @@ type Job struct {
 	Origin string `json:"origin,omitempty"`
 	// Bypassed counts how often younger jobs that suit the loaded engine went first (see runner.pick).
 	Bypassed int `json:"bypassed,omitempty"`
+	// Live is when the runner last saved tela's live preview of this render (unix seconds; tela 0.5.26), 0 when
+	// there is none: the page shows it while the render runs (GET /api/jobs/{id}/preview).
+	Live float64 `json:"live,omitempty"`
 	// EditSrc caches the size of the picture an edit started from, for 「对比原图」.
 	EditSrc map[string]any `json:"edit_src,omitempty"`
 

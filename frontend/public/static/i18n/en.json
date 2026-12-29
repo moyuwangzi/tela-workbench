@@ -595,7 +595,6 @@
 "引擎操作失败：{0}": "The engine action failed: {0}",
 "引擎没有启动：{0}": "The engine didn't start: {0}",
 "引擎状态": "Engine status",
-"引擎运行时会一直占用约 21 GB 显存。暂时把显卡让给别的程序时点「释放显存」（下次生成自动重新加载，第一条多等约 1 分钟），长时间不用就停止引擎。引擎停着时提交任务，会自动启动。": "While running, the engine holds about 21 GB of GPU memory. To lend the GPU to something else for a while, click “Free GPU memory” (models reload by themselves on the next job, which waits about a minute longer). If you won't use it for a long time, stop the engine. Submitting a job while it's stopped starts it automatically.",
 "引用了不存在的素材 {0}": "Refers to media that doesn't exist: {0}",
 "强度：0 = 不起作用，1 = 训练时的强度": "Strength: 0 = no effect, 1 = as trained",
 "当前版本": "This version",
@@ -1430,5 +1429,19 @@
 "；结果和原图一样大": "; the result has the original's size",
 "打开后提示词只写涂到的这一块里有什么，不要写整张图，否则会在这一块里再画出人物。": "With this on, the prompt describes only what is inside the painted part, not the whole picture; otherwise people get drawn into that part again.",
 "在原图上改：构图和颜色基本不变，换衣服、换颜色要用「自由改」": "Edits on the original: layout and colours mostly stay; to change clothes or colours, use “Free”",
-"默认关闭。前几步先在低分辨率上算，再逐步回到全分辨率，能再快一些，细节可能稍软。只用在普通生成上：视频换人、视频编辑、续拍、配音、精修、超清、结构控制不用。和步数缓存不能叠加：开了它，步数缓存会自动停用。": "Off by default. The first steps run at low resolution and work back up to full resolution: a little faster, details may be slightly softer. Only for plain generation: not used for swaps, video edits, extending, dubbing, refining, super resolution or structure control. It doesn't stack with step caching: with it on, step caching is turned off."
+"默认关闭。前几步先在低分辨率上算，再逐步回到全分辨率，能再快一些，细节可能稍软。只用在普通生成上：视频换人、视频编辑、续拍、配音、精修、超清、结构控制不用。和步数缓存不能叠加：开了它，步数缓存会自动停用。": "Off by default. The first steps run at low resolution and work back up to full resolution: a little faster, details may be slightly softer. Only for plain generation: not used for swaps, video edits, extending, dubbing, refining, super resolution or structure control. It doesn't stack with step caching: with it on, step caching is turned off.",
+"实时预览": "Live preview",
+"显存已释放，下次生成时自动加载": "GPU memory freed; it loads again on the next render",
+"空闲后释放显存": "Free GPU memory when idle",
+"{m} 分钟": "{m} min",
+"不释放": "Never",
+"没有任务这么久之后，引擎自动把模型移出显存，把显卡让给别的程序；下次生成时自动重新加载，第一条会多等一会儿。": "After this long without jobs, the engine moves the models out of GPU memory so other programs can use the card; the next render loads them again by itself, so it takes a little longer.",
+"引擎下次启动时生效，想马上生效就点「重启」。": "Applies the next time the engine starts; click “Restart” to apply it now.",
+"引擎运行时会占用约 21 GB 显存。暂时把显卡让给别的程序时点「释放显存」（下次生成自动重新加载，第一条多等约 1 分钟），长时间不用就停止引擎。引擎停着时提交任务，会自动启动。": "While running, the engine uses about 21 GB of GPU memory. To lend the card to another program for a while, click “Free GPU memory” (the next render reloads the models by itself and takes about a minute longer); if you won't use it for a long time, stop the engine. Submitting a job while the engine is stopped starts it automatically.",
+"模型放大用 TaoMate-RefVSR、Ideogram 改图和局部重绘": "TaoMate-RefVSR for model upscaling, Ideogram edits and inpainting",
+"引擎空闲一段时间后自动释放显存、出片时看实时预览，以及新版的提速": "freeing GPU memory when the engine is idle, live previews while rendering, and the newer speed-ups",
+"续拍的接缝更自然": "smoother seams when extending",
+"没有实时预览": "No live preview",
+"显存已释放": "GPU memory freed",
+"加载模型": "Loading models"
 }

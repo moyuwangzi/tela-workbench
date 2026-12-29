@@ -173,6 +173,12 @@ dialog::backdrop { background: rgba(12, 11, 15, .7); backdrop-filter: blur(3px);
 .frame.empty { background:
   linear-gradient(to top right, transparent calc(50% - .5px), var(--rule-soft) 50%, transparent calc(50% + .5px)),
   var(--well); }
+/* a running render with tela's live preview: the picture fills the frame, the clock sits on it */
+.frame.live { background: var(--pit); }
+.frame .live-img { position: absolute; inset: 0; }
+.frame.live .pending { position: absolute; left: 6px; bottom: 6px; padding: 2px 8px; border-radius: 6px;
+  background: rgba(0, 0, 0, .6); color: #ddd; font-size: 12px; grid-auto-flow: column; gap: 6px; }
+.frame.live .pending .tc { font-size: 12px; }
 
 .wipe { position: relative; height: min(66vh, 900px); margin: 0 auto; background: var(--pit); overflow: hidden; border-radius: var(--radius-s);
   cursor: ew-resize; touch-action: none; max-width: 100%; }
@@ -502,6 +508,7 @@ details.adv[open] summary { margin-bottom: 12px; }
 .engine-state .lamp { width: 14px; height: 14px; border-radius: 50%; background: var(--faint); }
 .engine-state .lamp.ready { background: var(--ready); box-shadow: 0 0 10px rgba(76,178,106,.6); }
 .engine-state .lamp.wait { background: var(--wait); }
+.idle-free { display: grid; gap: 6px; margin: 12px 0 4px; }
 .engine-state b { font-size: 16px; }
 .engine-state b, .engine-state .btn, .engine-state .lamp { white-space: nowrap; flex-shrink: 0; }
 .engine-state .hint { min-width: 0; overflow-wrap: anywhere; }

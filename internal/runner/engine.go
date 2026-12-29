@@ -75,7 +75,7 @@ func (r *Runner) startPair(slot string, p engine.Pair) error {
 	r.engMu.Lock()
 	defer r.engMu.Unlock()
 	r.Serve.Stop()
-	if _, err := r.Serve.Start(teleserve.Pair{Checkpoint: p.Checkpoint, Lora: p.Lora, Styles: p.Styles}); err != nil {
+	if _, err := r.Serve.Start(teleserve.Pair{Checkpoint: p.Checkpoint, Lora: p.Lora, Styles: p.Styles, IdleUnload: r.idleUnload()}); err != nil {
 		return err
 	}
 	lora := p.Lora
@@ -83,6 +83,15 @@ func (r *Runner) startPair(slot string, p engine.Pair) error {
 		lora = "none"
 	}
 	return r.Settings.SetLoaded(settings.Loaded{Slot: slot, Checkpoint: p.Checkpoint, Lora: lora, Styles: p.Styles})
+}
+
+// idleUnload is 「空闲后释放显存」 in seconds when the tela here has it (an older one would not start with it).
+func (r *Runner) idleUnload() int {
+	m := r.Settings.IdleFree()
+	if m <= 0 || !engine.TelaAtLeast(r.Serve.Version(), engine.TelaIdleUnload) {
+		return 0
+	}
+	return m * 60
 }
 
 func (r *Runner) stopEngine(message string) bool {

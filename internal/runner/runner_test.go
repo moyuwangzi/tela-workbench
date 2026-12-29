@@ -36,6 +36,10 @@ func TestMain(m *testing.M) {
 // fakeTela answers like tela serve: ready after a moment, videos done after two polls (never, for the prompt
 // "slow"), results copied from FAKE_TELA_CLIP / FAKE_TELA_PIC. Every request body is appended to FAKE_TELA_LOG.
 func fakeTela(args []string) {
+	if len(args) > 0 && args[0] == "--version" {
+		fmt.Printf("tela %s\n", os.Getenv("FAKE_TELA_VERSION"))
+		return
+	}
 	if len(args) > 0 && args[0] == "render" { // a one-shot render (模型放大): log it, copy the clip to -o
 		logf, _ := os.OpenFile(os.Getenv("FAKE_TELA_LOG"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644)
 		fmt.Fprintf(logf, "RENDER %s\n", strings.Join(args, " "))
@@ -87,10 +91,15 @@ func fakeTela(args []string) {
 			w.Write([]byte("{}"))
 		case strings.HasSuffix(r.URL.Path, "/content"):
 			http.ServeFile(w, r, os.Getenv("FAKE_TELA_CLIP"))
+		case strings.HasSuffix(r.URL.Path, "/preview"):
+			fmt.Fprintf(logf, "PREVIEW %s\n", id)
+			http.ServeFile(w, r, os.Getenv("FAKE_TELA_PIC"))
 		default:
 			polls[id]++
 			if polls[id] < 2 || slow[id] {
-				json.NewEncoder(w).Encode(map[string]any{"id": id, "status": "in_progress", "progress": 50})
+				previews := os.Getenv("FAKE_TELA_VERSION") >= "0.5.26"
+				json.NewEncoder(w).Encode(map[string]any{"id": id, "status": "in_progress", "progress": 50,
+					"preview_available": previews})
 				return
 			}
 			json.NewEncoder(w).Encode(map[string]any{"id": id, "status": "completed", "progress": 100, "seed": 1234})
@@ -495,5 +504,48 @@ func TestRefVSRUpscale(t *testing.T) {
 	// queued ahead of time (fit): another upscaler takes over, or none when RefVSR is the only one
 	if j, err := e.r.Jobs.UpscaleOf(big, media.RefVSR, nil, 2, true); err == nil && j.Params["upscale_model"] == media.RefVSR {
 		t.Errorf("fit kept RefVSR for 1080p")
+	}
+}
+
+// tela 0.5.26: the engine starts with 「空闲后释放显存」, and a running render's live preview is kept for the
+// page, then removed when the render ends. An older tela gets neither (it would refuse the flag).
+func TestIdleUnloadAndLivePreview(t *testing.T) {
+	for _, version := range []string{"0.6.1", "0.5.25"} {
+		t.Run("tela "+version, func(t *testing.T) {
+			t.Setenv("FAKE_TELA_VERSION", version)
+			e := setup(t)
+			e.r.Settings.SetIdleFree(10)
+			e.start()
+			j := e.submit("t2v", "video", model.Params{"prompt": "slow", "seconds": 2.0, "seed": 1.0})
+			e.wait(j.ID, model.Running)
+			new := version == "0.6.1"
+			live := e.r.LivePath(j.ID)
+			deadline := time.Now().Add(10 * time.Second)
+			for new && time.Now().Before(deadline) {
+				if got, _ := e.db.GetJob(j.ID); got.Live > 0 {
+					break
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			got, _ := e.db.GetJob(j.ID)
+			_, err := os.Stat(live)
+			if (got.Live > 0) != new || (err == nil) != new {
+				t.Errorf("live preview: live=%v file=%v, want %v", got.Live, err == nil, new)
+			}
+			if asked := strings.Contains(e.requests(), `"preview":"on"`); asked != new {
+				t.Errorf("preview asked for %v, want %v", asked, new)
+			}
+			if idle := strings.Contains(e.requests(), "--idle-unload-seconds 600"); idle != new {
+				t.Errorf("--idle-unload-seconds %v, want %v:\n%s", idle, new, e.requests())
+			}
+			e.r.Jobs.Cancel(j.ID)
+			done := e.wait(j.ID, model.Cancelled, model.Failed)
+			if done.Live != 0 {
+				t.Errorf("a finished job still says it has a live preview: %v", done.Live)
+			}
+			if _, err := os.Stat(live); err == nil {
+				t.Error("the live preview was not removed")
+			}
+		})
 	}
 }

@@ -9,6 +9,7 @@ export interface Job {
   stage?: string;
   error?: string;
   progress?: number;
+  live?: number; // when the runner last saved tela's live preview of this render (api/jobs/{id}/preview)
   kind: "image" | "video" | "film";
   recipe: string;
   title?: string;

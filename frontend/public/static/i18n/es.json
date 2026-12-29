@@ -595,7 +595,6 @@
 "引擎操作失败：{0}": "La acción del motor falló: {0}",
 "引擎没有启动：{0}": "El motor no arrancó: {0}",
 "引擎状态": "Estado del motor",
-"引擎运行时会一直占用约 21 GB 显存。暂时把显卡让给别的程序时点「释放显存」（下次生成自动重新加载，第一条多等约 1 分钟），长时间不用就停止引擎。引擎停着时提交任务，会自动启动。": "Mientras está en marcha, el motor ocupa unos 21 GB de memoria de GPU. Para ceder la GPU a otro programa un rato, pulsa «Liberar memoria de GPU» (los modelos se recargan solos en la siguiente tarea, que tarda un minuto más). Si no lo vas a usar en mucho tiempo, detén el motor. Enviar una tarea con el motor detenido lo inicia solo.",
 "引用了不存在的素材 {0}": "Hace referencia a materiales que no existen: {0}",
 "强度：0 = 不起作用，1 = 训练时的强度": "Intensidad: 0 = sin efecto, 1 = la del entrenamiento",
 "当前版本": "Versión actual",
@@ -1430,5 +1429,19 @@
 "；结果和原图一样大": "; el resultado tiene el tamaño del original",
 "打开后提示词只写涂到的这一块里有什么，不要写整张图，否则会在这一块里再画出人物。": "Con esto activado, el prompt describe solo lo que hay dentro de la parte pintada, no toda la imagen; si no, se vuelven a dibujar personas dentro de esa parte.",
 "在原图上改：构图和颜色基本不变，换衣服、换颜色要用「自由改」": "Edita sobre el original: la composición y los colores apenas cambian; para cambiar ropa o colores, usa «Libre»",
-"默认关闭。前几步先在低分辨率上算，再逐步回到全分辨率，能再快一些，细节可能稍软。只用在普通生成上：视频换人、视频编辑、续拍、配音、精修、超清、结构控制不用。和步数缓存不能叠加：开了它，步数缓存会自动停用。": "Desactivado por defecto. Los primeros pasos se calculan a baja resolución y vuelven poco a poco a la resolución completa: algo más rápido, los detalles pueden quedar algo más suaves. Solo para generación normal: no se usa en cambios de persona, edición de vídeo, continuaciones, doblaje, refinado, superresolución ni control de estructura. No se suma a la caché de pasos: con esto activado, la caché de pasos se desactiva."
+"默认关闭。前几步先在低分辨率上算，再逐步回到全分辨率，能再快一些，细节可能稍软。只用在普通生成上：视频换人、视频编辑、续拍、配音、精修、超清、结构控制不用。和步数缓存不能叠加：开了它，步数缓存会自动停用。": "Desactivado por defecto. Los primeros pasos se calculan a baja resolución y vuelven poco a poco a la resolución completa: algo más rápido, los detalles pueden quedar algo más suaves. Solo para generación normal: no se usa en cambios de persona, edición de vídeo, continuaciones, doblaje, refinado, superresolución ni control de estructura. No se suma a la caché de pasos: con esto activado, la caché de pasos se desactiva.",
+"实时预览": "Vista previa en directo",
+"显存已释放，下次生成时自动加载": "Memoria de GPU liberada; se vuelve a cargar en la próxima generación",
+"空闲后释放显存": "Liberar memoria de GPU en reposo",
+"{m} 分钟": "{m} min",
+"不释放": "Nunca",
+"没有任务这么久之后，引擎自动把模型移出显存，把显卡让给别的程序；下次生成时自动重新加载，第一条会多等一会儿。": "Tras este tiempo sin tareas, el motor saca los modelos de la memoria de la GPU para que otros programas puedan usar la tarjeta; la siguiente generación los vuelve a cargar sola y tarda un poco más.",
+"引擎下次启动时生效，想马上生效就点「重启」。": "Se aplica la próxima vez que arranque el motor; pulsa «Reiniciar» para aplicarlo ya.",
+"引擎运行时会占用约 21 GB 显存。暂时把显卡让给别的程序时点「释放显存」（下次生成自动重新加载，第一条多等约 1 分钟），长时间不用就停止引擎。引擎停着时提交任务，会自动启动。": "Mientras funciona, el motor usa unos 21 GB de memoria de GPU. Para dejar la tarjeta a otro programa un rato, pulsa «Liberar memoria de GPU» (la siguiente generación vuelve a cargar los modelos sola y tarda alrededor de un minuto más); si no lo vas a usar durante mucho tiempo, detén el motor. Si envías una tarea con el motor detenido, se inicia automáticamente.",
+"模型放大用 TaoMate-RefVSR、Ideogram 改图和局部重绘": "TaoMate-RefVSR para el escalado con modelo, edición e inpainting con Ideogram",
+"引擎空闲一段时间后自动释放显存、出片时看实时预览，以及新版的提速": "liberar la memoria de GPU cuando el motor está en reposo, vista previa en directo al generar y las mejoras de velocidad nuevas",
+"续拍的接缝更自然": "uniones más naturales al continuar un vídeo",
+"没有实时预览": "No hay vista previa en directo",
+"显存已释放": "Memoria de GPU liberada",
+"加载模型": "Cargando modelos"
 }

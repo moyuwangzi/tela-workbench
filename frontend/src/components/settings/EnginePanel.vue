@@ -3,6 +3,7 @@
 import { computed, onBeforeUnmount, reactive, ref } from "vue";
 import BusyButton from "../BusyButton.vue";
 import More from "./More.vue";
+import Seg from "../Seg.vue";
 import StepsField, { readSteps } from "./StepsField.vue";
 import StyleEditor, { type StyleRow } from "./StyleEditor.vue";
 import { api, errText } from "../../lib/api";
@@ -15,7 +16,8 @@ interface SlotInfo { checkpoint: string; lora: string; styles?: StyleRow[]; step
 interface Form { ckpt: string; lora: string; styles: StyleRow[]; steps: string | number }
 
 const STATE: Record<string, [string, string]> = { ready: ["ready", t("就绪")], loading: ["wait", t("正在加载模型")],
-  starting: ["wait", t("正在启动（约 1 分钟）")], stopped: ["", t("没有运行")] };
+  starting: ["wait", t("正在启动（约 1 分钟）")], stopped: ["", t("没有运行")],
+  freed: ["", t("显存已释放，下次生成时自动加载")] };
 const ROLE_LABEL: Record<string, string> = { fl2va: "FL2VA", ref2va: "Ref2VA", t2va: "T2VA", i2va: "I2VA", image: t("H3-Image（出图模型）") };
 const ACCEL = /pika|lightx|turbo|distill|\d+[-_]?steps?\b/i; // speed LoRAs (not "…-step00004500" checkpoints)
 const isIdeo = (c: string | null | undefined) => /ideogram/i.test(c || "");
@@ -38,7 +40,7 @@ async function load() {
     const cur: SlotInfo = e.value.about.slots[slot];
     forms[slot] = { ckpt: cur.checkpoint || "", lora: cur.lora || "none", styles: (cur.styles || []).map((s) => ({ ...s })), steps: cur.steps ?? "" };
   }
-  if (e.value.state !== "ready" && e.value.state !== "stopped") timer = setTimeout(load, 4000);
+  if (!["ready", "stopped", "freed"].includes(e.value.state)) timer = setTimeout(load, 4000);
 }
 
 const ck = computed<string[]>(() => e.value?.available.checkpoints || []);
@@ -52,6 +54,17 @@ const stateText = computed(() => (STATE[e.value?.state] || ["", e.value?.state])
 
 async function act(action: string) {
   await api("api/engine", { body: { action } });
+  load();
+}
+
+// ---------------------------------------------------------------- 空闲后释放显存
+const idle = computed<{ minutes: number; choices: number[]; needs: string; has: boolean } | null>(() => e.value?.idle_free || null);
+// the running engine was started with another setting: it takes the new one at its next start
+const idleLater = computed(() => !!idle.value?.has && e.value.state !== "stopped" && e.value.state !== "starting"
+  && typeof e.value.idle_unload === "number" && e.value.idle_unload !== idle.value.minutes * 60);
+async function setIdle(minutes: number) {
+  try { await api("api/engine", { body: { action: "idle", minutes } }); }
+  catch (err) { toast(errText(err)); }
   load();
 }
 
@@ -137,7 +150,13 @@ await load();
         <BusyButton v-if="e.state === 'ready'" class="btn" :busy-label="t('释放显存')" :run="() => act('free')">{{ t("释放显存") }}</BusyButton>
         <BusyButton v-if="e.state !== 'stopped'" class="btn" :busy-label="t('重启')" :run="() => act('restart')">{{ t("重启") }}</BusyButton>
       </div>
-      <More :summary="t('释放显存和停止引擎有什么区别？')">{{ t("引擎运行时会一直占用约 21 GB 显存。暂时把显卡让给别的程序时点「释放显存」（下次生成自动重新加载，第一条多等约 1 分钟），长时间不用就停止引擎。引擎停着时提交任务，会自动启动。") }}</More>
+      <div v-if="idle" class="idle-free"><b>{{ t("空闲后释放显存") }}</b>
+        <Seg :model-value="idle.minutes" :label="t('空闲后释放显存')" :disabled-for="(v) => v !== 0 && !idle!.has"
+          :options="idle.choices.map((m) => [m, m ? t('{m} 分钟', { m }) : t('不释放')] as [number, string])" @update:model-value="setIdle" />
+        <p class="hint" style="margin: 0">{{ t("没有任务这么久之后，引擎自动把模型移出显存，把显卡让给别的程序；下次生成时自动重新加载，第一条会多等一会儿。") }}
+          <span v-if="!idle.has" class="warn">{{ t("要 tela {v}", { v: idle.needs }) }}</span>
+          <span v-else-if="idleLater" class="warn">{{ t("引擎下次启动时生效，想马上生效就点「重启」。") }}</span></p></div>
+      <More :summary="t('释放显存和停止引擎有什么区别？')">{{ t("引擎运行时会占用约 21 GB 显存。暂时把显卡让给别的程序时点「释放显存」（下次生成自动重新加载，第一条多等约 1 分钟），长时间不用就停止引擎。引擎停着时提交任务，会自动启动。") }}</More>
 
       <h3>{{ t("模型搭配") }}</h3>
       <div class="btn-row">

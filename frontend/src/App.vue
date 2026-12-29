@@ -84,12 +84,13 @@ async function poll() {
       cls = e.busy || s.queue ? "live" : "ready";
       text = e.busy || s.queue ? t("渲染 {queue}", { queue: s.queue }) : t("就绪");
     } else if (e.state === "loading" || e.state === "starting") { cls = "wait"; text = t("启动中"); }
+    else if (e.state === "freed") text = s.queue ? t("加载模型") : t("显存已释放");
     tally.value = { cls, text, title: e.gpu ? t("渲染引擎：{text}（{gpu}）", { text, gpu: e.gpu }) : t("渲染引擎：{text}", { text }) };
     if (e.state === "stopped" && !warned) {
       warned = true;
       toast(t("渲染引擎没有运行：在「设置」里点「启动引擎」"), true);
     }
-    if (e.state === "ready") warned = false;
+    if (e.state === "ready" || e.state === "freed") warned = false;
   } catch {
     tally.value = { cls: "", text: t("离线"), title: t("引擎状态") };
   }

@@ -381,7 +381,7 @@ func (s *Service) Finish(j *model.Job) error {
 
 var publicFields = []string{"id", "recipe", "kind", "title", "params", "status", "progress", "stage", "error",
 	"output", "poster", "width", "height", "duration", "created", "started", "finished", "parent", "project",
-	"shot", "starred", "tela_request", "slot", "loras"}
+	"shot", "starred", "tela_request", "slot", "loras", "live"}
 
 func urls(v any) []string {
 	out := []string{}

@@ -220,6 +220,9 @@ var newerTela = []struct{ version, what string }{
 	{engine.TelaRequestLoras, "两个视频模型用不同 LoRA 时不用重启引擎"},
 	{engine.TelaSpectral, "由粗到细采样（Spectral）"},
 	{engine.TelaLiteCa, "步数缓存（LiteCa），25 步视频快约 1.7 倍"},
+	{engine.TelaRefVSR, "模型放大用 TaoMate-RefVSR、Ideogram 改图和局部重绘"},
+	{engine.TelaIdleUnload, "引擎空闲一段时间后自动释放显存、出片时看实时预览，以及新版的提速"},
+	{engine.TelaPrefixNoiseAug, "续拍的接缝更自然"},
 }
 
 // ---------------------------------------------------------------- ffmpeg

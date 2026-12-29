@@ -7,15 +7,18 @@
 package teleserve
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/moyuwangzi/tela-workbench/internal/config"
@@ -29,6 +32,9 @@ type Pair struct {
 	Checkpoint string
 	Lora       string // "none" for no LoRA
 	Styles     []settings.Style
+	// IdleUnload: free the GPU after this many quiet seconds (tela reloads on the next request); 0 = never.
+	// Only for a tela that has it (engine.TelaIdleUnload): an older one refuses the flag and does not start.
+	IdleUnload int
 }
 
 // Manager runs one tela serve.
@@ -36,7 +42,41 @@ type Manager struct {
 	Cfg *config.Config
 	// StopWait is how long a stop waits for the engine to exit before killing it.
 	StopWait time.Duration
+
+	verMu  sync.Mutex
+	ver    string
+	verKey string
 }
+
+// Version is what `tela --version` says ("0.6.1"), "" when it cannot tell. It runs again only when the tela
+// file changes (an update), so a start does not wait on it every time.
+func (m *Manager) Version() string {
+	m.verMu.Lock()
+	defer m.verMu.Unlock()
+	key := m.Cfg.TelaBin + "|" + m.Cfg.TelaWrapper
+	if st, err := os.Stat(m.Cfg.TelaBin); err == nil {
+		key += "|" + st.ModTime().String() + "|" + strconv.FormatInt(st.Size(), 10)
+	}
+	if key == m.verKey && m.ver != "" {
+		return m.ver
+	}
+	if m.Cfg.TelaProblem() != "" {
+		return ""
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	cmd := m.Cfg.TelaCommand("--version")
+	x := exec.CommandContext(ctx, cmd[0], cmd[1:]...)
+	x.Env = m.Cfg.TelaEnv()
+	out, _ := x.Output()
+	m.ver, m.verKey = "", key
+	if v := reVersion.FindString(string(out)); v != "" {
+		m.ver = v
+	}
+	return m.ver
+}
+
+var reVersion = regexp.MustCompile(`\b\d+\.\d+\.\d+\b`)
 
 func (m *Manager) pidFile() string { return filepath.Join(m.Cfg.Var, "tela_serve.pid") }
 
@@ -172,6 +212,9 @@ func (m *Manager) Args(p Pair) []string {
 		if vae := findFirstIn(dirs.Roots(), "vae", "flux2-vae*.safetensors"); vae != "" {
 			run = append(run, "--vae", vae)
 		}
+	}
+	if p.IdleUnload > 0 {
+		run = append(run, "--idle-unload-seconds", strconv.Itoa(p.IdleUnload))
 	}
 	return append(args, run...)
 }

@@ -502,6 +502,28 @@ func (s *Server) jobFrame(w http.ResponseWriter, r *http.Request) {
 	http.ServeFile(w, r, path)
 }
 
+// jobLive: GET /api/jobs/{id}/preview, the latest live preview of a running render (the runner keeps it in
+// var/derived while tela has one); 404 when there is none.
+func (s *Server) jobLive(w http.ResponseWriter, r *http.Request) {
+	j, err := s.job(r.PathValue("jid"))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	if j == nil || j.Status != model.Running || j.Live == 0 {
+		s.fail(w, r, apperr.NotFound("没有实时预览"))
+		return
+	}
+	path := filepath.Join(s.Cfg.Derived, "live_"+j.ID+".png")
+	if _, err := os.Stat(path); err != nil {
+		s.fail(w, r, apperr.NotFound("没有实时预览"))
+		return
+	}
+	w.Header().Set("Content-Type", "image/png")
+	w.Header().Set("Cache-Control", "no-store")
+	http.ServeFile(w, r, path)
+}
+
 var unsafeTitle = regexp.MustCompile(`[\\/:*?"<>|\s]+`)
 
 // jobFrameSave keeps the frame in 素材, so it can go straight into a slot or a library entry.

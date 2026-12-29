@@ -39,6 +39,7 @@ func (pl Planner) speedOptions(r *Recipe, plan *Plan, p model.Params, body map[s
 	if sp.LiteCa && engine.TelaAtLeast(sp.Tela, engine.TelaLiteCa) && steps >= 10 && litecaSamplers[sampler] && !r.Control {
 		opts = append(opts, "step-cache=liteca")
 	}
+	opts = carryNoise(sp.Tela, opts)
 	want := map[string]string{"on": engine.TelaSpectral, "speed": engine.TelaSpectralSpeed}[sp.Spectral]
 	if want == "" || !engine.TelaAtLeast(sp.Tela, want) || !spectralSamplers[sampler] {
 		return opts
@@ -57,4 +58,30 @@ func (pl Planner) speedOptions(r *Recipe, plan *Plan, p model.Params, body map[s
 		}
 	}
 	return append(opts, "spectral="+sp.Spectral)
+}
+
+// CarryNoise is how much noise a 续拍 puts on the frames it carries over from the clip (prefix-noise-aug,
+// tela 0.6.0): a little lets the new part move on from them instead of copying their pixels stiffly, so the
+// seam shows less. tela's own advice is 0.05-0.10.
+const CarryNoise = "0.05"
+
+// carryNoise adds it to an extension (extend=…), unless the request also paints over a canvas: tela refuses
+// prefix-noise-aug with --canvas, --mask, --facefix and --dub.
+func carryNoise(tela string, opts []string) []string {
+	if !engine.TelaAtLeast(tela, engine.TelaPrefixNoiseAug) {
+		return opts
+	}
+	extends := false
+	for _, o := range opts {
+		for _, no := range []string{"canvas=", "mask=", "facefix=", "dub=", "prefix-noise-aug="} {
+			if strings.HasPrefix(o, no) {
+				return opts
+			}
+		}
+		extends = extends || strings.HasPrefix(o, "extend=")
+	}
+	if !extends {
+		return opts
+	}
+	return append(opts, "prefix-noise-aug="+CarryNoise)
 }

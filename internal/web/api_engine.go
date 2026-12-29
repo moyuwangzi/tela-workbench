@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/moyuwangzi/tela-workbench/internal/apperr"
@@ -56,7 +57,10 @@ func (s *Server) engineStatus(ctx context.Context) (map[string]any, error) {
 		}
 		out = map[string]any{"state": state, "gpu": h["gpu"], "busy": busy, "model": modelName,
 			"lora": nilIfEmpty(loaded.Lora), "styles": styles, "loaded_slots": s.loadedSlots(loaded, eng),
-			"resident": res["aux_resident"]}
+			"resident": res["aux_resident"], "idle_unload": h["idle_unload_seconds"]}
+		if loaded, ok := h["vram_loaded"].(bool); ok && !loaded && state == "ready" && busy == 0 {
+			out["state"] = "freed" // the weights are off the GPU (「释放显存」 or the idle timer): the next job reloads them
+		}
 	} else if action == "start" { // not reachable means not running (or still booting)
 		out["state"] = "starting"
 	} else {
@@ -111,6 +115,7 @@ func (s *Server) engineInfo(r *http.Request) (any, error) {
 	out["available"] = map[string]any{"checkpoints": avail.Checkpoints, "loras": avail.Loras, "roles": avail.Roles,
 		"lora_modes": avail.LoraModes, "models_dir": avail.ModelsDir, "upscalers": infos,
 		"upscale_scales": media.Scales, "upscale_max_side": media.MaxSide}
+	s.addIdleFree(out)
 	return out, nil
 }
 
@@ -127,10 +132,11 @@ type slotReq struct {
 }
 
 type engineReq struct {
-	Action string   `json:"action"`
-	Fl2va  *slotReq `json:"fl2va"`
-	Ref2va *slotReq `json:"ref2va"`
-	Image  *slotReq `json:"image"`
+	Action  string   `json:"action"`
+	Minutes *int     `json:"minutes"` // idle: 「空闲后释放显存」
+	Fl2va   *slotReq `json:"fl2va"`
+	Ref2va  *slotReq `json:"ref2va"`
+	Image   *slotReq `json:"image"`
 }
 
 func (s *Server) engineControl(r *http.Request) (any, error) {
@@ -140,6 +146,18 @@ func (s *Server) engineControl(r *http.Request) (any, error) {
 	}
 	switch req.Action {
 	case "save":
+	case "idle":
+		if req.Minutes == nil || !slices.Contains(settings.IdleFreeChoices, *req.Minutes) {
+			return nil, invalid("minutes 只能是 %v", settings.IdleFreeChoices)
+		}
+		if err := s.Settings.SetIdleFree(*req.Minutes); err != nil {
+			return nil, err
+		}
+		out, err := s.engineStatus(r.Context())
+		if err == nil {
+			s.addIdleFree(out)
+		}
+		return out, err
 	case "start", "stop", "restart", "free":
 		ctx, cancel := context.WithTimeout(r.Context(), 3*time.Minute)
 		defer cancel()
@@ -151,7 +169,7 @@ func (s *Server) engineControl(r *http.Request) (any, error) {
 		}
 		return s.engineStatus(r.Context())
 	default:
-		return nil, invalid("action 只能是 start / stop / restart / free / save")
+		return nil, invalid("action 只能是 start / stop / restart / free / save / idle")
 	}
 	avail := s.Rules.Available()
 	slots := map[string]*settings.Slot{}
@@ -215,4 +233,12 @@ func (s *Server) engineControl(r *http.Request) (any, error) {
 		return nil, err
 	}
 	return s.engineStatus(r.Context())
+}
+
+// addIdleFree adds 「空闲后释放显存」 to the 设置 page's engine view (not to the polled status: it may run
+// `tela --version`).
+func (s *Server) addIdleFree(out map[string]any) {
+	tela := strings.TrimPrefix(s.installedTela(), "v")
+	out["idle_free"] = map[string]any{"minutes": s.Settings.IdleFree(), "choices": settings.IdleFreeChoices,
+		"needs": engine.TelaIdleUnload, "has": engine.TelaAtLeast(tela, engine.TelaIdleUnload)}
 }

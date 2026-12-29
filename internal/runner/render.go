@@ -12,9 +12,11 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/moyuwangzi/tela-workbench/internal/apperr"
 	"github.com/moyuwangzi/tela-workbench/internal/config"
+	"github.com/moyuwangzi/tela-workbench/internal/engine"
 	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
@@ -98,8 +100,21 @@ func (r *Runner) render(ctx context.Context, j *model.Job) error {
 		}
 	} else {
 		r.stage(j, "渲染中")
+		live := r.LivePath(j.ID)
+		var liveAt time.Time
+		defer func() { os.Remove(live); j.Live = 0 }()
 		progress := func(pct float64, info map[string]any) {
 			j.Progress = math.Round(pct*10) / 10
+			// tela's live preview (0.5.26): fetched every few seconds while it has one, for the page to show
+			if info["preview_available"] == true && time.Since(liveAt) >= livePreviewEvery {
+				liveAt = time.Now()
+				vid, _ := info["id"].(string)
+				pctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+				if vid != "" && r.Tela.Preview(pctx, vid, live) == nil {
+					j.Live = float64(liveAt.UnixMilli()) / 1000
+				}
+				cancel()
+			}
 			switch {
 			case info["status"] == "queued":
 				j.Stage = "等待引擎"
@@ -109,6 +124,11 @@ func (r *Runner) render(ctx context.Context, j *model.Job) error {
 				j.Stage = "渲染中"
 			}
 			r.save(j)
+		}
+		if engine.TelaAtLeast(r.telaVersion(), engine.TelaLivePreview) {
+			// tela makes live previews only when asked: its small TAEH3 decoder when it has one (vae/ or
+			// vae_approx/), otherwise a rough linear one
+			payload["preview"] = "on"
 		}
 		res, err = r.Tela.GenerateVideo(ctx, payload, out, progress, nil)
 		if err != nil {
@@ -446,4 +466,12 @@ func (r *Runner) upscaleModel(name string) string {
 		return p
 	}
 	return filepath.Join(r.Cfg.Models, "upscale_models", name)
+}
+
+// livePreviewEvery is how often a running render's live preview is fetched from tela.
+const livePreviewEvery = 4 * time.Second
+
+// LivePath is where a running render's live preview is kept (removed when the render ends).
+func (r *Runner) LivePath(jobID string) string {
+	return filepath.Join(r.Cfg.Derived, "live_"+jobID+".png")
 }

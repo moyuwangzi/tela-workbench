@@ -36,6 +36,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/jobs/{jid}/star", s.api(s.starJob))
 	mux.HandleFunc("DELETE /api/jobs/{jid}", s.api(s.deleteJob))
 	mux.HandleFunc("GET /api/jobs/{jid}/frame/{which}", s.jobFrame)
+	mux.HandleFunc("GET /api/jobs/{jid}/preview", s.jobLive)
 	mux.HandleFunc("POST /api/jobs/{jid}/frame/{which}/save", s.api(s.jobFrameSave))
 	mux.HandleFunc("POST /api/frame-edit", s.api(s.frameEdit))
 

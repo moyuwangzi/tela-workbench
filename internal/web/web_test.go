@@ -245,6 +245,24 @@ func TestSettings(t *testing.T) {
 	if code := c.do("POST", "/api/engine", map[string]any{"action": "start"}, &out); code != 409 {
 		t.Errorf("engine without runner: %d %v", code, out)
 	}
+	// 空闲后释放显存: 30 minutes unless changed, one of the offered choices, shown on the 设置 page
+	var eng map[string]any
+	if code := c.do("GET", "/api/engine", nil, &eng); code != 200 || eng["idle_free"].(map[string]any)["minutes"] != 30.0 {
+		t.Errorf("idle default: %d %v", code, eng["idle_free"])
+	}
+	if code := c.do("POST", "/api/engine", map[string]any{"action": "idle", "minutes": 10}, &eng); code != 200 || eng["idle_free"].(map[string]any)["minutes"] != 10.0 {
+		t.Errorf("idle 10: %d %v", code, eng)
+	}
+	if code := c.do("POST", "/api/engine", map[string]any{"action": "idle", "minutes": 7}, nil); code != 422 {
+		t.Errorf("idle 7: %d", code)
+	}
+	if m := (settings.Store{DB: c.db}).IdleFree(); m != 10 {
+		t.Errorf("idle saved: %d", m)
+	}
+	// a live preview only while a render has one
+	if code := c.do("GET", "/api/jobs/nope/preview", nil, nil); code != 404 {
+		t.Errorf("preview of no job: %d", code)
+	}
 }
 
 // The built app keeps its files under static/: hashed assets are cached for good, the rest revalidated.

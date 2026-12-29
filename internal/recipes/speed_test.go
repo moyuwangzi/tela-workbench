@@ -62,3 +62,31 @@ func TestSpeedOptions(t *testing.T) {
 		t.Errorf("image: %q", got)
 	}
 }
+
+// 续拍 on tela 0.6.0: a little noise on the carried-over frames, never with what tela refuses it beside.
+func TestCarryNoise(t *testing.T) {
+	ext := "extend=/d/x_tail.mp4:39"
+	for _, c := range []struct {
+		tela string
+		opts []string
+		want string
+	}{
+		{"0.6.1", []string{ext}, ext + " prefix-noise-aug=" + CarryNoise},
+		{"0.5.26", []string{ext}, ext},
+		{"", []string{ext}, ext},
+		{"0.6.1", nil, ""},
+		{"0.6.1", []string{ext, "dub=/d/a.mp4"}, ext + " dub=/d/a.mp4"},
+		{"0.6.1", []string{"canvas=/d/c.mp4", ext}, "canvas=/d/c.mp4 " + ext},
+		{"0.6.1", []string{ext, "prefix-noise-aug=0.1"}, ext + " prefix-noise-aug=0.1"},
+	} {
+		if got := strings.Join(carryNoise(c.tela, c.opts), " "); got != c.want {
+			t.Errorf("tela %q %v: %q, want %q", c.tela, c.opts, got, c.want)
+		}
+	}
+	// through speedOptions, which every video request goes through
+	pl := Planner{Speed: func() Speed { return Speed{Tela: "0.6.1"} }}
+	got := pl.speedOptions(&Recipe{Kind: "video", Extend: true}, &Plan{}, model.Params{}, map[string]any{"sampler": "euler", "steps": 8}, []string{ext}, false)
+	if strings.Join(got, " ") != ext+" prefix-noise-aug="+CarryNoise {
+		t.Errorf("extend recipe: %v", got)
+	}
+}
