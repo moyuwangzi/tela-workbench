@@ -10,7 +10,7 @@ import RemoveButton from "../components/RemoveButton.vue";
 import { pickExisting } from "./open";
 import { vSortable } from "../directives/sortable";
 import { vZoom } from "../directives/zoom";
-import { api, errText, runTask, upload } from "../lib/api";
+import { api, download, errText, runTask, upload } from "../lib/api";
 import { moveItem, uid } from "../lib/format";
 import { t } from "../lib/i18n";
 import { KIND, unnamed } from "../lib/kinds";
@@ -57,6 +57,8 @@ onBeforeUnmount(() => { if (timer) { clearTimeout(timer); run(); } });
 onMounted(() => { if (unnamed(e.name)) setTimeout(() => nameIn.value?.select(), 50); });
 
 async function finish() { await flush(); emit("done"); }
+// this card as a zip (library.json + its files), for another workbench's 导入
+async function exportOne() { await flush(); download(`api/library/${props.kind}/export?ids=${encodeURIComponent(e.id)}`); }
 
 // ------------------------------------------------------------------ files
 async function onFiles() {
@@ -98,6 +100,7 @@ async function analyze() {
   <AppDialog :title="t('编辑{name}', { name: K.name })" wide @close="emit('done')">
     <template #actions>
       <span class="hint">{{ status }}</span>
+      <button class="btn" type="button" :title="t('把这张卡连同图片和声音打包成 .zip，可以在别的工作台导入')" @click="exportOne">{{ t("导出") }}</button>
       <button class="btn go" type="button" @click="finish">{{ t("完成") }}</button>
     </template>
     <div class="entry-edit">

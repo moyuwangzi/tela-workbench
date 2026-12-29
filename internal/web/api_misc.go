@@ -1,7 +1,9 @@
 package web
 
 import (
+	"io"
 	"net/http"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -79,6 +81,45 @@ func (s *Server) libraryOrder(r *http.Request) (any, error) {
 
 func (s *Server) libraryDelete(r *http.Request) (any, error) {
 	return map[string]bool{"ok": true}, s.Library.Delete(r.PathValue("kind"), r.PathValue("eid"))
+}
+
+// libraryExport: GET /api/library/{kind}/export?ids=a,b, a zip of those cards (all of the kind without ids).
+func (s *Server) libraryExport(w http.ResponseWriter, r *http.Request) {
+	entries, name, err := s.Library.Export(r.PathValue("kind"), splitList(r.URL.Query().Get("ids")))
+	if err != nil {
+		s.fail(w, r, err)
+		return
+	}
+	s.streamZip(w, r, entries, name)
+}
+
+// libraryImport: POST /api/library/import with an exported zip (a file, or chunks=<id> for a large one).
+func (s *Server) libraryImport(r *http.Request) (any, error) {
+	return s.multipartUpload(r, func(rd io.Reader, _ string) (any, error) {
+		tmp, err := os.CreateTemp(s.Cfg.Tmp, "library-import-*.zip")
+		if err != nil {
+			return nil, err
+		}
+		defer os.Remove(tmp.Name())
+		n, err := io.Copy(tmp, io.LimitReader(rd, library.MaxImportZipBytes+1))
+		if cerr := tmp.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return nil, err
+		}
+		if n > library.MaxImportZipBytes {
+			return nil, apperr.User("文件太大")
+		}
+		return s.Library.Import(tmp.Name(), func(f io.Reader, name string) (string, error) {
+			st, err := s.Uploads.Store(f, name)
+			if err != nil {
+				return "", err
+			}
+			ref, _ := st["ref"].(string)
+			return ref, nil
+		})
+	})
 }
 
 // ------------------------------------------------------------------ settings

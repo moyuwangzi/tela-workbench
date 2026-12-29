@@ -1,15 +1,16 @@
 <script setup lang="ts">
-// 演员 / 场景 / 道具 pages: click a card to edit it; × deletes it; drag to reorder.
+// 演员 / 场景 / 道具 pages: click a card to edit it; × deletes it; drag to reorder; 导出 / 导入 move cards
+// between workbenches as a zip (library.json + their pictures and sounds).
 import { ask } from "../dialogs/confirm";
 import { ref } from "vue";
 import BusyButton from "../components/BusyButton.vue";
 import RemoveButton from "../components/RemoveButton.vue";
 import { editEntry } from "../dialogs/entries";
 import { vSortable } from "../directives/sortable";
-import { api, errText } from "../lib/api";
+import { api, download, errText, upload } from "../lib/api";
 import { moveItem } from "../lib/format";
 import { t } from "../lib/i18n";
-import { KIND, counts } from "../lib/kinds";
+import { KIND, LIB_KINDS, counts } from "../lib/kinds";
 import { toast } from "../lib/toast";
 import type { Entry, LibKind, Library } from "../lib/types";
 
@@ -46,7 +47,32 @@ async function move(from: number, to: number) {
   catch (err) { toast(errText(err), true); }
 }
 
-try { list.value = (await api<Library>("api/library"))[props.kind]; } catch (err) { toast(errText(err), true); }
+// ------------------------------------------------------------------ 导出 / 导入
+const exportAll = () => download(`api/library/${props.kind}/export`);
+const zipIn = ref<HTMLInputElement>();
+const importing = ref("");
+async function importZip() {
+  const file = zipIn.value?.files?.[0];
+  if (zipIn.value) zipIn.value.value = "";
+  if (!file) return;
+  importing.value = t("导入中…");
+  try {
+    const r = await upload<{ added: Record<string, number>; skipped: number; problems: string[] }>(file,
+      (p) => { importing.value = p < 1 ? t("上传 {p}%", { p: Math.round(p * 100) }) : t("导入中…"); }, "api/library/import");
+    const parts = LIB_KINDS.filter((k) => r.added[k]).map((k) => t("{n} 个{name}", { n: r.added[k], name: KIND[k].name }));
+    let msg = parts.length ? t("导入了 {list}", { list: parts.join(t("、")) }) : t("没有新的卡片");
+    if (r.skipped) msg += t("；{n} 张已经有了，没有重复导入", { n: r.skipped });
+    if (r.problems.length) msg += t("；有问题：{list}", { list: r.problems.slice(0, 3).join(t("；")) + (r.problems.length > 3 ? "…" : "") });
+    toast(msg, r.problems.length > 0);
+    await load();
+  } catch (err) { toast(errText(err), true); }
+  importing.value = "";
+}
+
+async function load() {
+  try { list.value = (await api<Library>("api/library"))[props.kind]; } catch (err) { toast(errText(err), true); }
+}
+await load();
 loaded.value = true;
 </script>
 
@@ -55,6 +81,9 @@ loaded.value = true;
     <div class="page-head">
       <h1>{{ K.name }}</h1>
       <span class="hint">{{ list.length ? t("{n} 个", { n: list.length }) : "" }}</span>
+      <button class="btn" type="button" :disabled="!!importing" :title="t('导入别处导出的卡片（.zip）')" @click="zipIn!.click()">{{ importing || t("导入") }}</button>
+      <button class="btn" type="button" :disabled="!list.length" :title="t('把这一页的卡片连同图片和声音打包成 .zip')" @click="exportAll">{{ t("导出全部") }}</button>
+      <input ref="zipIn" type="file" accept=".zip,application/zip" hidden @change="importZip" />
       <BusyButton class="btn go" :busy-label="t('创建中…')" :run="create">{{ K.add }}</BusyButton>
     </div>
     <p class="hint" style="margin: 0; max-width: 72ch">{{ K.intro }}</p>

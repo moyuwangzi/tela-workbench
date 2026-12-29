@@ -68,6 +68,8 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("PUT /api/library/{kind}/{eid}", s.api(s.librarySave))
 	mux.HandleFunc("POST /api/library/{kind}/order", s.api(s.libraryOrder))
 	mux.HandleFunc("DELETE /api/library/{kind}/{eid}", s.api(s.libraryDelete))
+	mux.HandleFunc("GET /api/library/{kind}/export", s.libraryExport)
+	mux.HandleFunc("POST /api/library/import", s.api(s.libraryImport))
 
 	// 下载模型
 	mux.HandleFunc("GET /api/downloads", s.api(s.downloadsList))
