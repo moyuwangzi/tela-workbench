@@ -15,6 +15,12 @@ const PickExisting = defineAsyncComponent(() => import("./PickExisting.vue"));
 /** just the material, large: no info panel (that is for finished takes) */
 export const viewMaterial = (title: string, url: string, kind: string) => openDialog(MaterialViewer, { title, url, kind });
 
+export type ViewItem = { title: string; url: string; kind: string };
+export type ViewPick = { has: (i: number) => boolean; toggle: (i: number) => void };
+/** several materials, large, starting at index: ← / → page through them; pick adds a tick box for the one shown */
+export const viewGallery = (items: ViewItem[], index: number, pick?: ViewPick) =>
+  openDialog(MaterialViewer, { title: items[index]?.title || "", url: items[index]?.url || "", kind: items[index]?.kind || "image", items, index, pick });
+
 /** the enlarged view of one take with how it was made; ctx keeps the card's buttons working inside */
 export const openViewer = (job: Job, ctx: TakeCtx = {}) => openDialog(TakeViewer, { job, ctx });
 

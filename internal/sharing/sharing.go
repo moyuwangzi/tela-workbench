@@ -245,6 +245,11 @@ func (s *Service) Export(pid string, everything bool) ([]zipstream.Entry, string
 			}
 		}
 	}
+	for _, sh := range doc.Shots { // keyframes
+		for _, k := range sh.Keys {
+			refList = append(refList, k.Src)
+		}
+	}
 	mediaMap := map[string]string{} // old ref -> path inside the zip
 	var mediaOrder []string
 	files := map[string]string{}
@@ -699,6 +704,17 @@ func (im *importer) run(zr *zip.Reader) error {
 			newRefs = append(newRefs, map[string]any{"id": nid, "items": items})
 		}
 		ns["refs"] = newRefs
+		newKeys := []any{}
+		keysV, _ := sh["keys"].([]any)
+		for _, kv := range keysV {
+			if k, ok := kv.(map[string]any); ok {
+				if src, ok := refMap[str(k["src"])]; ok {
+					nk := map[string]any{"src": src, "pos": k["pos"], "at": k["at"]}
+					newKeys = append(newKeys, nk)
+				}
+			}
+		}
+		ns["keys"] = newKeys
 		shots = append(shots, ns)
 	}
 

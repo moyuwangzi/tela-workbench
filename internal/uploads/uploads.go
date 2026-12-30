@@ -241,7 +241,13 @@ func (s Service) Usage() (map[string]*Use, error) {
 		if title == "" {
 			title = p.ID
 		}
-		for n := range found(p.Cards) {
+		names := found(p.Cards)
+		for _, sh := range p.Shots { // keyframes
+			for n := range found(sh.Keys) {
+				names[n] = true
+			}
+		}
+		for n := range names {
 			slot(n).Projects = append(slot(n).Projects, title)
 		}
 	}

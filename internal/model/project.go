@@ -1,5 +1,7 @@
 package model
 
+import "sort"
+
 // Library kinds: actors, scenes and props shared by every film.
 var LibraryKinds = []string{"actor", "scene", "prop"}
 
@@ -46,6 +48,14 @@ type Shot struct {
 	Link     string    `json:"link"` // cut | chain (接上一镜) | extend (无缝续拍)
 	Prompt   string    `json:"prompt"`
 	Chosen   OptStr    `json:"chosen"`
+	Keys     []ShotKey `json:"keys"` // keyframes: pictures the shot must pass through
+}
+
+// ShotKey is one keyframe of a shot: its first frame, its last frame, or a frame At seconds in ("mid").
+type ShotKey struct {
+	Src string  `json:"src"`
+	Pos string  `json:"pos"` // first | last | mid
+	At  float64 `json:"at,omitempty"`
 }
 
 // ShotRef ticks one library entry for a shot, with the files to send this time.
@@ -79,6 +89,28 @@ type Item struct {
 	Label string `json:"label"`
 }
 
+// Keyframes are the keyframes a render of the shot uses: a shot that carries on from the one before takes its
+// opening from there (接上一镜 drops its own first frame, 无缝续拍 every keyframe). Frames in between come in time order.
+func (shot *Shot) Keyframes(chained, extend bool) (first, last string, mids []ShotKey) {
+	if extend {
+		return "", "", nil
+	}
+	for _, k := range shot.Keys {
+		switch k.Pos {
+		case "first":
+			if !chained {
+				first = k.Src
+			}
+		case "last":
+			last = k.Src
+		case "mid":
+			mids = append(mids, k)
+		}
+	}
+	sort.SliceStable(mids, func(a, b int) bool { return mids[a].At < mids[b].At })
+	return first, last, mids
+}
+
 // Normalize fills nil lists and maps, so the JSON has [] and {} where the old files did.
 func (p *Project) Normalize() {
 	if p.Cards == nil {
@@ -93,6 +125,9 @@ func (p *Project) Normalize() {
 		}
 		if p.Shots[i].Refs == nil {
 			p.Shots[i].Refs = []ShotRef{}
+		}
+		if p.Shots[i].Keys == nil {
+			p.Shots[i].Keys = []ShotKey{}
 		}
 		for k := range p.Shots[i].Refs {
 			if p.Shots[i].Refs[k].Items == nil {

@@ -88,7 +88,8 @@ func TestExportImportRoundTrip(t *testing.T) {
 		"cards": []any{map[string]any{"id": "c1", "type": "image", "src": ref, "name": "Look", "role": "style"}},
 		"cast":  map[string]any{"actor": []any{"a1"}},
 		"shots": []any{map[string]any{"id": "s1", "seconds": 4, "text": "t", "chosen": take.ID,
-			"refs": []any{map[string]any{"id": "a1", "items": []any{"i1"}}}}}}); err != nil {
+			"refs": []any{map[string]any{"id": "a1", "items": []any{"i1"}}},
+			"keys": []any{map[string]any{"src": ref, "pos": "first"}, map[string]any{"src": ref, "pos": "mid", "at": 2.0}}}}}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -126,6 +127,9 @@ func TestExportImportRoundTrip(t *testing.T) {
 	}
 	if got.Cast["actor"][0] != "a1" || got.Shots[0].Refs[0].ID != "a1" || got.Shots[0].Refs[0].Items[0] != "i1" || got.Cards[0].Src != ref {
 		t.Errorf("references not mapped: %+v", got)
+	}
+	if k := got.Shots[0].Keys; len(k) != 2 || k[0].Src != ref || k[1].Pos != "mid" || k[1].At != 2 {
+		t.Errorf("keyframes not carried: %+v", k)
 	}
 	takes, _ := s.DB.ListJobs(row.ID, 10)
 	if len(takes) != 1 {

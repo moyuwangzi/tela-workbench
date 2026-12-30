@@ -3,7 +3,7 @@
 // and ticked shots. Call createStudio from the page setup; the page calls dispose() when it unmounts.
 import { computed, inject, provide, reactive, ref, watch, type InjectionKey } from "vue";
 import { api, errText } from "../lib/api";
-import { framesFor, sizeFor, sizeShort } from "../lib/format";
+import { framesFor, sizeFor, sizeShort, uid } from "../lib/format";
 import { t } from "../lib/i18n";
 import { LIB_KINDS } from "../lib/kinds";
 import { toast } from "../lib/toast";
@@ -18,6 +18,12 @@ export const AUDIO_ROLES = ["music", "sound"];
 export const MAX_PICS = 4, MAX_AUDIOS = 2; // what one full-reference shot can take
 export const ASPECTS = ["9:16", "16:9", "1:1", "4:3", "3:4", "21:9"];
 export const QUALITY: Record<string, string> = { draft: t("草稿"), standard: t("标准"), fine: t("精细"), hd: t("768p"), "2k": t("2K 直出") };
+
+const CAST_KEY = "wb.studio.cast";
+function readFlag(key: string, def: boolean) {
+  try { const v = localStorage.getItem(key); return v === null ? def : v === "1"; } catch { return def; }
+}
+function writeFlag(key: string, on: boolean) { try { localStorage.setItem(key, on ? "1" : "0"); } catch { /* private mode */ } }
 
 export async function createStudio(pid: string) {
   const store = useJobs();
@@ -97,6 +103,22 @@ export async function createStudio(pid: string) {
   const shotsUsing = (eid: string) => doc.shots.filter((s) => (s.refs || []).some((r) => r.id === eid)).length;
   const shot = computed(() => doc.shots[shotIndex(sel.value)] || null);
 
+  // the selected shot opens in a drawer over the storyboard; the material tree on the left folds away
+  const drawer = ref(false);
+  const castOpen = ref(readFlag(CAST_KEY, true));
+  watch(castOpen, (v) => writeFlag(CAST_KEY, v));
+  function openShot(id: string) { sel.value = id; drawer.value = true; }
+  watch(() => shot.value, (x) => { if (!x) drawer.value = false; });
+  /** a new shot at the end, carrying the cast of the one before; it opens in the drawer */
+  function addShot() {
+    const x: Shot = { id: uid(), title: "", seconds: 4, text: "", dialogue: "", cards: [], refs: [], keys: [],
+      link: doc.shots.length ? "chain" : "cut", prompt: "", chosen: null };
+    const prev = doc.shots[doc.shots.length - 1];
+    if (prev) { x.cards = [...prev.cards]; x.refs = (prev.refs || []).map((r) => ({ id: r.id, items: [...r.items] })); }
+    doc.shots.push(x);
+    openShot(x.id);
+  }
+
   // the pixel size each shot renders at, from 画幅 + 画质 (the buttons only say "9:16" and "标准")
   const videoMP = ref<Record<string, number> | null>(null);
   const videoShort = ref<Record<string, number>>({});
@@ -114,7 +136,8 @@ export async function createStudio(pid: string) {
   });
 
   return { dispose, pid, doc, lib, sel, picked, saved, jobs, shot, res, totalSeconds, flush, loadLibrary, syncCast,
-    shotIndex, shotJobs, currentTake, cardById, entryOf, castOf, shotsUsing, refresh: () => store.refresh() };
+    shotIndex, shotJobs, currentTake, cardById, entryOf, castOf, shotsUsing, refresh: () => store.refresh(),
+    drawer, castOpen, openShot, addShot };
 }
 
 export type Studio = Awaited<ReturnType<typeof createStudio>>;

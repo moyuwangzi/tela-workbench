@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"sort"
 	"strconv"
 	"strings"
 
@@ -212,9 +213,45 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 		base = append(base, "The shot continues directly from the final frame of the previous shot (supplied to the model "+
 			"as the first frame): no cut at the start, same place, light and positions; continue the action.")
 	}
-	var frameOnly []string
-	if firstFrame != "" {
-		frameOnly = []string{firstFrame}
+	// keyframes, numbered as tela does: the cast pictures, then the frames pinned in between, then the opening
+	// frame (the shot's own, or the previous shot's last frame), then the closing frame
+	first, last, mids := shot.Keyframes(chained, extend)
+	type keyPic struct {
+		path, what string
+		at         float64
+		label      bool // false: the previous shot's frame, never named in the prompt
+	}
+	var keys []keyPic
+	for _, k := range mids {
+		keys = append(keys, keyPic{k.Src, "a keyframe the video must show exactly", k.At, true})
+	}
+	switch {
+	case first != "":
+		keys = append(keys, keyPic{first, "the opening frame", 0, true})
+	case chained: // without the frame itself when the page asks for a prompt ahead of the render
+		keys = append(keys, keyPic{firstFrame, "the previous shot's final frame (the shot continues from it)", 0, false})
+	}
+	if last != "" {
+		keys = append(keys, keyPic{last, "the closing frame", seconds, true})
+	}
+	for i := range keys {
+		if !keys[i].label {
+			continue
+		}
+		p, err := w.Planner.Refs.Resolve(keys[i].path)
+		if err != nil {
+			return nil, err
+		}
+		keys[i].path = p
+	}
+	keyPaths := func() []string {
+		var out []string
+		for _, k := range keys {
+			if k.path != "" {
+				out = append(out, k.path)
+			}
+		}
+		return out
 	}
 	if len(pics) > 0 || len(voices) > 0 {
 		var images []string
@@ -225,12 +262,8 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 			}
 			images = append(images, p)
 		}
-		if firstFrame != "" {
-			images = append(images, firstFrame)
-			base = append(base, "The LAST attached image is the previous shot's final frame. It has no label: never "+
-				"reference it, just continue from it.")
-		}
-		var lines, tags, picTags []string
+		images = append(images, keyPaths()...)
+		var lines, tags, picTags, keyTags, keyLines []string
 		for i, c := range pics {
 			role := "reference"
 			if n, ok := tx.RoleNames[c.Role]; ok {
@@ -238,6 +271,26 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 			}
 			lines = append(lines, fmt.Sprintf("- <Picture %d>: card '%s' (%s) — %s", i+1, c.Name, role, c.Note))
 			picTags = append(picTags, fmt.Sprintf("<Picture %d>", i+1))
+		}
+		for i, k := range keys {
+			n := len(pics) + i + 1
+			if !k.label {
+				keyLines = append(keyLines, fmt.Sprintf("- Picture %d (no label, never reference it): %s%s", n, k.what, notAttached(k.path)))
+				continue
+			}
+			tag := fmt.Sprintf("<Picture %d>", n)
+			keyTags = append(keyTags, tag)
+			keyLines = append(keyLines, fmt.Sprintf("- %s: %s at %s s", tag, k.what, f2(k.at)))
+		}
+		switch {
+		case len(keyTags) == 0 && firstFrame != "": // only the shot before: as it always read
+			base = append(base, "The LAST attached image is the previous shot's final frame. It has no label: never "+
+				"reference it, just continue from it.")
+		case len(keyTags) > 0:
+			base = append(base, "After the cards come keyframes, pictures the video must pass through at fixed times:\n"+
+				strings.Join(keyLines, "\n")+"\nIn detailed_description follow them in time order and say when the shot "+
+				"reaches each one (for example \"at 2.00 s the frame matches <Picture 3>\"); the action between them must "+
+				"lead naturally from one to the next. Do not list keyframes in subject_definitions.")
 		}
 		for i, c := range voices {
 			role := "None" // Python's str(ROLE_NAMES.get(role)) for a role it does not know
@@ -248,16 +301,20 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 			tags = append(tags, fmt.Sprintf("<Audio %d>", i+1))
 		}
 		base = append(base, "Mode: full-reference (six sections). Materials in label order:\n"+strings.Join(lines, "\n")+
-			"\nThe attached pictures are, in order: "+strings.Join(picTags, ", ")+
+			"\nThe attached pictures are, in order: "+strings.Join(append(append([]string{}, picTags...), keyTags...), ", ")+
 			". Characters keep fully_preserved identity and outfit; locations keep their look.")
 		system, err := w.withGuide(strings.Join(base, "\n"), true)
 		if err != nil {
 			return nil, err
 		}
-		return w.write(ctx, system, user, images, "ref", append(picTags, tags...), "", nil)
+		return w.write(ctx, system, user, images, "ref", append(picTags, tags...), "", keyTags)
 	}
 	switch {
 	case extend:
+		var frameOnly []string
+		if firstFrame != "" {
+			frameOnly = []string{firstFrame}
+		}
 		base = append(base, "Mode: T2VA. Start directly with the three core fields; no alignment instruction. The attached "+
 			"image is the previous shot's final frame, for reference only: never label or reference it.")
 		system, err := w.withGuide(strings.Join(base, "\n"), false)
@@ -265,14 +322,48 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 			return nil, err
 		}
 		return w.write(ctx, system, user, frameOnly, "base", nil, "", nil)
-	case chained:
+	case len(keys) == 1 && keys[0].at == 0 && len(mids) == 0, len(keys) == 0 && chained:
+		// one opening frame: image-to-video
+		what := "the shot's opening frame; the shot starts from it and develops forward"
+		if first == "" {
+			what = "the previous shot's final frame"
+		}
 		base = append(base, "Mode: I2VA. The first line MUST be exactly:\n"+tx.I2VLine+"\nthen a blank line, then the three "+
-			"core fields. <Picture 1> is the previous shot's final frame.")
+			"core fields. <Picture 1> is "+what+".")
 		system, err := w.withGuide(strings.Join(base, "\n"), false)
 		if err != nil {
 			return nil, err
 		}
-		return w.write(ctx, system, user, frameOnly, "base", []string{"<Picture 1>"}, tx.I2VLine, nil)
+		return w.write(ctx, system, user, keyPaths(), "base", []string{"<Picture 1>"}, tx.I2VLine, nil)
+	case len(keys) > 0:
+		var descr []string
+		type numbered struct {
+			n  int
+			at float64
+		}
+		var order []numbered
+		for i, k := range keys {
+			order = append(order, numbered{i + 1, k.at})
+			descr = append(descr, fmt.Sprintf("Picture %d is %s (%s s)%s", i+1, k.what, f2(k.at), notAttached(k.path)))
+		}
+		sort.SliceStable(order, func(a, b int) bool { return order[a].at < order[b].at })
+		var parts []string
+		for _, o := range order {
+			parts = append(parts, fmt.Sprintf("Picture %d (from Shot 1) aligns with the %s-second mark of the target video", o.n, f2(o.at)))
+		}
+		line := "How the reference pictures align with the target video — " + strings.Join(parts, "; ") + "."
+		base = append(base, "Mode: keyframes with a single shot ("+strings.Join(descr, "; ")+"). The first line MUST be "+
+			"exactly:\n"+line+"\nthen a blank line, then the three core fields describing one continuous shot that "+
+			"passes through the keyframes in time order.")
+		system, err := w.withGuide(strings.Join(base, "\n"), false)
+		if err != nil {
+			return nil, err
+		}
+		var tags []string
+		for i := range keys {
+			tags = append(tags, fmt.Sprintf("<Picture %d>", i+1))
+		}
+		return w.write(ctx, system, user, keyPaths(), "base", tags, line, nil)
 	}
 	base = append(base, "Mode: T2VA. Start directly with the three core fields; no alignment instruction.")
 	system, err := w.withGuide(strings.Join(base, "\n"), false)
@@ -280,6 +371,23 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 		return nil, err
 	}
 	return w.write(ctx, system, user, nil, "base", nil, "", nil)
+}
+
+// KeyframePrompt writes the prompt of a 关键帧 picture drawn for a shot, from the idea and the cast pictures.
+func (w *Writer) KeyframePrompt(ctx context.Context, idea string, inputs map[string][]string, aspect string) (string, error) {
+	res, err := w.ForRecipe(ctx, "image", idea, inputs, 0, "", 0, aspect, Inpaint{})
+	if err != nil {
+		return "", err
+	}
+	p, _ := res["prompt"].(string)
+	return p, nil
+}
+
+func notAttached(path string) string {
+	if path == "" {
+		return ", not attached here"
+	}
+	return ""
 }
 
 var cardRoles = map[string]bool{"character": true, "scene": true, "prop": true, "style": true}

@@ -11,6 +11,7 @@ import (
 
 	"github.com/moyuwangzi/tela-workbench/internal/apperr"
 	"github.com/moyuwangzi/tela-workbench/internal/library"
+	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
 	"github.com/moyuwangzi/tela-workbench/internal/refs"
@@ -274,6 +275,9 @@ func (s Service) Save(pid string, doc map[string]any) (*model.Project, error) {
 		if shot.ID == "" {
 			shot.ID = textutil.HexID(6)
 		}
+		if shot.Keys, err = s.cleanKeys(sh["keys"], shot.Seconds); err != nil {
+			return nil, err
+		}
 		for _, c := range list(sh["cards"]) {
 			if id, ok := c.(string); ok && ids[id] {
 				shot.Cards = append(shot.Cards, id)
@@ -339,6 +343,41 @@ func (s Service) Takes(pid, sid string) ([]*model.Job, error) {
 		if string(j.Shot) == sid {
 			out = append(out, j)
 		}
+	}
+	return out, nil
+}
+
+// MaxMidKeys bounds the keyframes inside a shot (besides its first and last frame).
+const MaxMidKeys = 3
+
+// cleanKeys keeps one first and one last frame and up to MaxMidKeys frames in between, each a picture that
+// exists; a frame in between sits at least 0.3 s from either end.
+func (s Service) cleanKeys(raw any, seconds float64) ([]model.ShotKey, error) {
+	out := []model.ShotKey{}
+	seen := map[string]bool{}
+	mids := 0
+	for _, r := range list(raw) {
+		m := obj(r)
+		pos, ok := oneOf(m["pos"], "first", "last", "mid")
+		src := str(m["src"], 200)
+		if !ok || src == "" || (pos != "mid" && seen[pos]) {
+			continue
+		}
+		// a picture deleted since (or not a picture) drops out rather than block every save of the film
+		if path, err := s.Refs.Resolve(src); err != nil || media.KindOf(path) != "image" {
+			continue
+		}
+		k := model.ShotKey{Src: src, Pos: pos}
+		if pos == "mid" {
+			if mids >= MaxMidKeys {
+				continue
+			}
+			mids++
+			k.At = math.Round(num(m["at"], seconds/2, 0, seconds)*10) / 10
+			k.At = math.Min(math.Max(k.At, 0.3), math.Max(0.3, seconds-0.3))
+		}
+		seen[pos] = true
+		out = append(out, k)
 	}
 	return out, nil
 }

@@ -78,6 +78,8 @@ async function pick() {
   for (const it of got) e.items.push({ src: it.ref, url: it.url, type: it.kind as "image" | "audio", label: "", _k: uid() });
   save();
 }
+const picTitle = (it: Item) => `${e.name}${it.label ? " · " + it.label : ""}`;
+const gallery = (i: number) => ({ items: pics.value.map((it) => ({ title: picTitle(it), url: it.url!, kind: "image" })), index: i });
 function remove(it: Item) { e.items.splice(e.items.indexOf(it), 1); save(); }
 function movePic(from: number, to: number) {
   // reorder among pictures only, then write them back before the sounds
@@ -125,7 +127,7 @@ async function analyze() {
           <div v-for="(it, i) in pics" :key="it._k" v-sortable="{ group: 'entry-pics', index: i, count: pics.length, handle: '.frame', onMove: movePic }"
             class="entry-item">
             <div class="thumb">
-              <div v-zoom="{ title: `${e.name}${it.label ? ' · ' + it.label : ''}`, url: it.url, kind: 'image', label: it.label || e.name }" class="frame">
+              <div v-zoom="{ title: picTitle(it), url: it.url, kind: 'image', label: it.label || e.name, gallery: () => gallery(i) }" class="frame">
                 <img :src="it.url" :alt="it.label || e.name" /></div>
               <Dims :w="it.width" :h="it.height" :src="it.url" kind="image" />
             </div>

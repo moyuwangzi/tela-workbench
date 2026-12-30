@@ -58,6 +58,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/projects/{pid}/split", s.api(s.projectSplit))
 	mux.HandleFunc("POST /api/projects/{pid}/shots/{sid}/prompt", s.api(s.shotPrompt))
 	mux.HandleFunc("POST /api/projects/{pid}/shots/{sid}/import", s.api(s.shotImport))
+	mux.HandleFunc("POST /api/projects/{pid}/shots/{sid}/keyframe", s.api(s.shotKeyframe))
 	mux.HandleFunc("POST /api/projects/{pid}/render", s.api(s.projectRender))
 	mux.HandleFunc("POST /api/projects/{pid}/finish", s.api(s.projectFinish))
 	mux.HandleFunc("POST /api/projects/{pid}/assemble", s.api(s.projectAssemble))

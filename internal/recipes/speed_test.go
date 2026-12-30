@@ -90,3 +90,21 @@ func TestCarryNoise(t *testing.T) {
 		t.Errorf("extend recipe: %v", got)
 	}
 }
+
+func TestPinList(t *testing.T) {
+	for _, c := range []struct {
+		at     []float64
+		n      int
+		frames int
+		want   string
+	}{
+		{[]float64{-1, -1, 2}, 3, 97, "none,none,48"},
+		{[]float64{0, 9}, 2, 97, "1,95"},      // never on the first or last frame
+		{[]float64{2, 2}, 2, 97, "48,49"},     // never twice the same
+		{[]float64{2}, 3, 97, "48,none,none"}, // pictures without a time stay free
+	} {
+		if got := pinList(c.at, c.n, c.frames); got != c.want {
+			t.Errorf("pinList(%v, %d, %d) = %q, want %q", c.at, c.n, c.frames, got, c.want)
+		}
+	}
+}

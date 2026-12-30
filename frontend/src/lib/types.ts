@@ -176,7 +176,11 @@ export interface Shot {
   link: "cut" | "chain" | "extend";
   prompt: string;
   chosen: string | null;
+  keys?: ShotKey[];
 }
+
+/** a keyframe of a shot: its first frame, its last frame, or a frame `at` seconds in */
+export interface ShotKey { src: string; pos: "first" | "last" | "mid"; at?: number }
 
 export interface Project {
   id: string;

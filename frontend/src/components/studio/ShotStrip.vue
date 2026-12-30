@@ -6,7 +6,7 @@ import { watch } from "vue";
 import RemoveButton from "../RemoveButton.vue";
 import { LINK_NAME, useStudio } from "../../composables/studio";
 import { vSortable } from "../../directives/sortable";
-import { framesFor, moveItem, timecode, two, uid } from "../../lib/format";
+import { framesFor, moveItem, timecode, two } from "../../lib/format";
 import { t } from "../../lib/i18n";
 import type { Shot } from "../../lib/types";
 import BatchBar from "./BatchBar.vue";
@@ -21,7 +21,7 @@ function toggle(id: string) { if (picked.has(id)) picked.delete(id); else picked
 function click(x: Shot, e: MouseEvent) {
   if ((e.target as HTMLElement).closest(".remove, .pick")) return;
   if (picked.size) { toggle(x.id); return; }
-  s.sel.value = x.id;
+  s.openShot(x.id);
 }
 const active = (x: Shot) => s.shotJobs(x.id).find((j) => j.status === "running" || j.status === "queued");
 function move(from: number, to: number) {
@@ -41,13 +41,6 @@ async function remove(id: string) {
   if (doc.shots[0]) doc.shots[0].link = "cut";
   if (s.sel.value === id) s.sel.value = (doc.shots[i] || doc.shots[i - 1] || { id: null }).id;
 }
-function add() {
-  const x: Shot = { id: uid(), title: "", seconds: 4, text: "", dialogue: "", cards: [], refs: [], link: doc.shots.length ? "chain" : "cut", prompt: "", chosen: null };
-  const prev = doc.shots[doc.shots.length - 1];
-  if (prev) { x.cards = [...prev.cards]; x.refs = (prev.refs || []).map((r) => ({ id: r.id, items: [...r.items] })); }
-  doc.shots.push(x);
-  s.sel.value = x.id;
-}
 </script>
 
 <template>
@@ -59,7 +52,7 @@ function add() {
         <div v-sortable="{ group: 'shots', index: i, count: doc.shots.length, onMove: move }"
           :class="['shot', { on: x.id === s.sel.value, picked: picked.has(x.id) }]" tabindex="0" role="button"
           :aria-label="t('第 {n} 镜：{name}', { n: i + 1, name: x.title || x.text || t('第 {n} 镜', { n: i + 1 }) })"
-          @click="(e) => click(x, e)" @keydown.self.enter.space.prevent="s.sel.value = x.id">
+          @click="(e) => click(x, e)" @keydown.self.enter.space.prevent="s.openShot(x.id)">
           <div :class="['frame', { empty: !s.currentTake(x) }]">
             <!-- .attr: a missing poster leaves no src (as a DOM prop, null would load the page itself and show a broken image) -->
             <img v-if="s.currentTake(x)" :src.attr="s.currentTake(x)!.poster_url" alt="" />
@@ -73,7 +66,7 @@ function add() {
           <RemoveButton :label="t('第 {n} 镜', { n: i + 1 })" @remove="remove(x.id)" />
         </div>
       </template>
-      <button class="add-shot" @click="add">{{ t("+ 加一个镜头") }}</button>
+      <button class="add-shot" @click="s.addShot()">{{ t("+ 加一个镜头") }}</button>
     </div>
     <BatchBar />
   </div>

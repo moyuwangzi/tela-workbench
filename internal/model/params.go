@@ -119,6 +119,24 @@ func ToStrs(v any) []string {
 	return out
 }
 
+// ToNums reads a list of numbers (anything else counts as -1).
+func ToNums(v any) []float64 {
+	var out []float64
+	switch x := v.(type) {
+	case []any:
+		for _, e := range x {
+			f, ok := e.(float64)
+			if !ok {
+				f = -1
+			}
+			out = append(out, f)
+		}
+	case []float64:
+		out = append(out, x...)
+	}
+	return out
+}
+
 // Truthy is Python's truth test for decoded JSON.
 func Truthy(v any) bool {
 	switch x := v.(type) {

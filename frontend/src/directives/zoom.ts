@@ -2,9 +2,11 @@
 // click first (a grid that is picking cards toggles the pick instead).
 import type { Directive } from "vue";
 import { t } from "../lib/i18n";
-import { viewMaterial } from "../dialogs/open";
+import { viewGallery, viewMaterial, type ViewItem } from "../dialogs/open";
 
-export interface ZoomOptions { title: string; url: string; kind: string; label?: string; intercept?: (e: MouseEvent) => boolean }
+/** gallery: the materials around this one, to page through in the viewer */
+export interface ZoomOptions { title: string; url: string; kind: string; label?: string; intercept?: (e: MouseEvent) => boolean;
+  gallery?: () => { items: ViewItem[]; index: number } }
 type ZoomEl = HTMLElement & { _zoom?: ZoomOptions; _zoomOff?: () => void };
 
 function paint(el: ZoomEl) {
@@ -16,6 +18,12 @@ function paint(el: ZoomEl) {
   if (!el.title) el.title = t("点击放大");
 }
 
+function open(o: ZoomOptions) {
+  const g = o.gallery?.();
+  if (g && g.items.length > 1) viewGallery(g.items, g.index);
+  else viewMaterial(o.title, o.url, o.kind);
+}
+
 export const vZoom: Directive<ZoomEl, ZoomOptions> = {
   mounted(el, b) {
     el._zoom = b.value;
@@ -23,12 +31,12 @@ export const vZoom: Directive<ZoomEl, ZoomOptions> = {
     const click = (e: MouseEvent) => {
       if ((e.target as HTMLElement).closest(".remove, .pick")) return; // those buttons do their own thing
       if (el._zoom!.intercept?.(e)) return;
-      viewMaterial(el._zoom!.title, el._zoom!.url, el._zoom!.kind);
+      open(el._zoom!);
     };
     const key = (e: KeyboardEvent) => {
       if (e.target === el && !e.altKey && (e.key === "Enter" || e.key === " ")) {
         e.preventDefault();
-        viewMaterial(el._zoom!.title, el._zoom!.url, el._zoom!.kind);
+        open(el._zoom!);
       }
     };
     el.addEventListener("click", click);

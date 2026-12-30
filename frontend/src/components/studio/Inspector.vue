@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // The selected shot: title, length, what happens, dialogue, who / what appears (出场), how it follows the
 // shot before, its prompt, render / import, and its takes.
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
 import BusyButton from "../BusyButton.vue";
 import TakeList from "../TakeList.vue";
 import { LINK_NAME, MAX_AUDIOS, MAX_PICS, ROLE, useStudio } from "../../composables/studio";
@@ -11,10 +11,12 @@ import { api, errText, runTask, upload } from "../../lib/api";
 import { framesFor, srcUrl, timecode, two } from "../../lib/format";
 import { t, tr } from "../../lib/i18n";
 import { KIND, LIB_KINDS } from "../../lib/kinds";
-import { items, popMenu } from "../../lib/popmenu";
+import { items, menu, popMenu } from "../../lib/popmenu";
 import { toast } from "../../lib/toast";
 import type { Entry, Job, LibKind, Media, Shot } from "../../lib/types";
 import { renderShots } from "./actions";
+import Glyph from "../Glyph.vue";
+import ShotKeys from "./ShotKeys.vue";
 
 const s = useStudio();
 const { doc } = s;
@@ -116,76 +118,106 @@ async function importTake(x: Shot, ref: string) {
   } catch (e) { toast(errText(e), true); }
   finally { importing.value = null; }
 }
+// ---------------------------------------------------------------- the drawer: fold back to the storyboard, step on
+const hasNext = computed(() => i.value >= 0 && i.value < doc.shots.length - 1);
+function next() { if (hasNext.value) s.openShot(doc.shots[i.value + 1].id); else s.addShot(); }
+function fold() {
+  s.drawer.value = false;
+  requestAnimationFrame(() => (document.querySelector(".strip .shot.on") as HTMLElement | null)?.focus());
+}
+// another shot starts at the top of the drawer
+const box = ref<HTMLElement>();
+watch(() => s.sel.value, () => { if (box.value) box.value.scrollTop = 0; });
+// Esc folds the drawer, except while typing, in a dialog or with a menu open
+function esc(e: KeyboardEvent) {
+  if (e.key !== "Escape" || !s.drawer.value || e.defaultPrevented || menu.value || document.querySelector("dialog[open]")) return;
+  if ((e.target as HTMLElement).closest?.("textarea, input, select")) return;
+  fold();
+}
+onMounted(() => window.addEventListener("keydown", esc));
+onBeforeUnmount(() => window.removeEventListener("keydown", esc));
 const chosenId = computed(() => (shot.value ? s.currentTake(shot.value)?.id : null));
 const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onChoose: (j: Job) => { if (shot.value) shot.value.chosen = j.id; } }));
 </script>
 
 <template>
-  <aside class="inspector">
-    <p v-if="!shot" class="empty-note">{{ doc.shots.length ? t("点一个镜头来编辑。") : t("还没有镜头。写好故事后点「AI 拆分镜」，或者在分镜里「加一个镜头」。") }}</p>
-    <template v-else>
-      <div class="head"><span class="num">{{ two(i + 1) }}</span><input v-model="shot.title" :placeholder="t('镜头标题')" /></div>
-      <div class="field"><label>{{ t("时长") }}</label>
-        <div class="duration">
-          <input v-model.number="shot.seconds" type="range" min="2" max="15" step="0.5" :aria-label="t('镜头时长')" style="flex: 1; accent-color: var(--marker)" />
-          <span class="tc" style="font-size: 22px">{{ timecode(framesFor(shot.seconds) / 24) }}</span>
-        </div></div>
-      <div class="field"><label>{{ t("画面") }}</label>
-        <textarea v-model="shot.text" rows="5" :placeholder="t('这一镜发生什么：先写景别（特写/中景/远景），再写动作和方向，最后一句写镜头怎么动。')"></textarea></div>
-      <div class="field"><label>{{ t("台词") }}</label>
-        <textarea v-model="shot.dialogue" rows="2" :placeholder="t('台词（可选），例如  小雨: 停了。')"></textarea></div>
-      <div class="field">
-        <div class="block-head"><label class="label" style="flex: 1">{{ t("出场") }}</label>
-          <span :class="['hint', { warn: over }]" :title="over ? t('超出了一个镜头能参考的数量，点开出场的卡片少选几个') : ''">
-            {{ t("参考图 {pics}/{MAX_PICS} · 声音 {snds}/{MAX_AUDIOS}", { pics: usage.pics, MAX_PICS, snds: usage.snds, MAX_AUDIOS }) }}</span></div>
-        <div class="cast-pick">
-          <p v-if="!groups.length && !own.length" class="hint" style="margin: 0">{{ t("先在左边「本片素材」里点 + 导入演员、场景、道具，这里就能勾选。") }}</p>
-          <div v-for="k in groups" :key="k" class="cast-group">
-            <div class="cast-group-head"><b>{{ KIND[k].name }}</b></div>
-            <div class="cast-tiles">
-              <div v-for="e in s.castOf(k)" :key="e.id" :class="['cast-tile', { on: tile(shot, e).on }]" tabindex="0" role="button"
-                :title="t('点开挑这一镜用哪些图和声音')" @click="choose(k, shot, e)" @keydown.self.enter.space.prevent="choose(k, shot, e)">
-                <div :class="['frame', { audio: !tile(shot, e).cover }]">
-                  <img v-if="tile(shot, e).cover" :src="tile(shot, e).cover!.url" alt="" /><span v-else>♪</span></div>
-                <button class="pick" type="button" role="checkbox" :aria-checked="tile(shot, e).on ? 'true' : 'false'"
-                  :aria-label="t('{v}勾选{v2}「{name}」', { v: tile(shot, e).on ? t('取消') : '', v2: KIND[k].name, name: e.name })"
-                  :title="tile(shot, e).on ? t('不出场') : t('出场（默认用第一张图）')" @click.stop="tick(k, shot, e)"></button>
-                <span class="n">{{ e.name }}</span><span v-if="tile(shot, e).more" class="k">{{ tile(shot, e).more }}</span>
+  <aside ref="box" :class="['inspector', { open: s.drawer.value }]" :inert="!s.drawer.value || undefined" :aria-hidden="s.drawer.value ? undefined : 'true'"
+>
+    <template v-if="shot">
+      <div class="drawer-head">
+        <button class="btn ghost icon fold" type="button" :title="t('收起，回到全部镜头')" :aria-label="t('收起，回到全部镜头')" @click="fold"><Glyph name="forward" /></button>
+        <span class="num">{{ two(i + 1) }}</span><input v-model="shot.title" :placeholder="t('镜头标题')" :aria-label="t('镜头标题')" />
+        <span class="of">{{ t("共 {n} 镜", { n: doc.shots.length }) }}</span>
+        <button class="btn" type="button" @click="next">{{ hasNext ? t("下一镜头") : t("增加镜头") }}</button>
+      </div>
+      <div class="drawer-cols">
+        <div class="drawer-main">
+          <div class="field"><label>{{ t("时长") }}</label>
+            <div class="duration">
+              <input v-model.number="shot.seconds" type="range" min="2" max="15" step="0.5" :aria-label="t('镜头时长')" style="flex: 1; accent-color: var(--marker)" />
+              <span class="tc" style="font-size: 22px">{{ timecode(framesFor(shot.seconds) / 24) }}</span>
+            </div></div>
+          <div class="field"><label>{{ t("画面") }}</label>
+            <textarea v-model="shot.text" rows="5" :placeholder="t('这一镜发生什么：先写景别（特写/中景/远景），再写动作和方向，最后一句写镜头怎么动。')"></textarea></div>
+          <div class="field"><label>{{ t("台词") }}</label>
+            <textarea v-model="shot.dialogue" rows="2" :placeholder="t('台词（可选），例如  小雨: 停了。')"></textarea></div>
+          <div class="field">
+            <div class="block-head"><label class="label" style="flex: 1">{{ t("出场") }}</label>
+              <span :class="['hint', { warn: over }]" :title="over ? t('超出了一个镜头能参考的数量，点开出场的卡片少选几个') : ''">
+                {{ t("参考图 {pics}/{MAX_PICS} · 声音 {snds}/{MAX_AUDIOS}", { pics: usage.pics, MAX_PICS, snds: usage.snds, MAX_AUDIOS }) }}</span></div>
+            <div class="cast-pick">
+              <p v-if="!groups.length && !own.length" class="hint" style="margin: 0">{{ t("先在左边「本片素材」里点 + 导入演员、场景、道具，这里就能勾选。") }}</p>
+              <div v-for="k in groups" :key="k" class="cast-group">
+                <div class="cast-group-head"><b>{{ KIND[k].name }}</b></div>
+                <div class="cast-tiles">
+                  <div v-for="e in s.castOf(k)" :key="e.id" :class="['cast-tile', { on: tile(shot, e).on }]" tabindex="0" role="button"
+                    :title="t('点开挑这一镜用哪些图和声音')" @click="choose(k, shot, e)" @keydown.self.enter.space.prevent="choose(k, shot, e)">
+                    <div :class="['frame', { audio: !tile(shot, e).cover }]">
+                      <img v-if="tile(shot, e).cover" :src="tile(shot, e).cover!.url" alt="" /><span v-else>♪</span></div>
+                    <button class="pick" type="button" role="checkbox" :aria-checked="tile(shot, e).on ? 'true' : 'false'"
+                      :aria-label="t('{v}勾选{v2}「{name}」', { v: tile(shot, e).on ? t('取消') : '', v2: KIND[k].name, name: e.name })"
+                      :title="tile(shot, e).on ? t('不出场') : t('出场（默认用第一张图）')" @click.stop="tick(k, shot, e)"></button>
+                    <span class="n">{{ e.name }}</span><span v-if="tile(shot, e).more" class="k">{{ tile(shot, e).more }}</span>
+                  </div>
+                </div>
+              </div>
+              <div v-if="own.length" class="cast-group">
+                <div class="cast-group-head"><b>{{ t("其他") }}</b></div>
+                <div class="chips">
+                  <button v-for="c in own" :key="c.id" :class="['chip', { on: shot.cards.includes(c.id) }]" type="button"
+                    :aria-pressed="shot.cards.includes(c.id)" @click="toggleCard(shot, c.id)">
+                    <img v-if="c.type === 'image'" :src="c.url || srcUrl(c.src)" alt="" /><span v-else class="ico">♪</span>{{ `${c.name} · ${ROLE[c.role] || c.role}` }}</button>
+                </div>
               </div>
             </div>
           </div>
-          <div v-if="own.length" class="cast-group">
-            <div class="cast-group-head"><b>{{ t("其他") }}</b></div>
-            <div class="chips">
-              <button v-for="c in own" :key="c.id" :class="['chip', { on: shot.cards.includes(c.id) }]" type="button"
-                :aria-pressed="shot.cards.includes(c.id)" @click="toggleCard(shot, c.id)">
-                <img v-if="c.type === 'image'" :src="c.url || srcUrl(c.src)" alt="" /><span v-else class="ico">♪</span>{{ `${c.name} · ${ROLE[c.role] || c.role}` }}</button>
+          <div class="field"><label>{{ t("和上一镜的关系") }}</label>
+            <div class="seg">
+              <button v-for="(label, v) in LINK_NAME" :key="v" type="button" :class="{ on: shot.link === v }" :disabled="i === 0 && v !== 'cut'"
+                @click="shot.link = v as Shot['link']">{{ label }}</button>
             </div>
+            <span class="hint">{{ LINK_HINT[shot.link] || "" }}</span></div>
+          <ShotKeys :key="shot.id" :pics="usage.pics" />
+        </div>
+        <div class="drawer-side">
+          <div class="field">
+            <div class="block-head"><label class="label" style="flex: 1">{{ t("提示词") }}</label>
+              <BusyButton class="btn small" :busy-label="t('AI 正在写…')" :run="writePrompt">{{ t("AI 先写出来") }}</BusyButton>
+              <button v-if="shot.prompt" class="btn small ghost" @click="shot.prompt = ''">{{ t("改回自动") }}</button></div>
+            <textarea v-model="shot.prompt" class="code" rows="8" spellcheck="false"
+              :placeholder="t('留空：渲染时 AI 会根据上面的描述和出场卡片自动写，每次抽卡都会重新写一版。\n想固定提示词，就点「AI 先写出来」再修改。')"></textarea>
           </div>
+          <div class="btn-row">
+            <BusyButton class="btn go" :busy-label="t('提交中…')" :run="() => renderShots(s, [shot!.id], 1)">{{ t("渲染这一镜") }}</BusyButton>
+            <BusyButton class="btn" :busy-label="t('提交中…')" :run="() => renderShots(s, [shot!.id], 2)">{{ t("再抽 2 条") }}</BusyButton>
+            <button class="btn" :disabled="!!importing" :title="t('用一段做好的视频当这一镜，不用渲染')" @click="importMenu">
+              <template v-if="importing"><i class="spin"></i>{{ importing }}</template><template v-else>{{ t("导入视频") }}</template></button>
+            <input ref="shotFileIn" type="file" hidden accept="video/mp4,video/quicktime,video/webm" @change="importFile" />
+          </div>
+          <div class="block"><h2>{{ t("这一镜的候选") }}</h2>
+            <TakeList :jobs="s.shotJobs(shot.id)" :ctx="takeCtx" :empty="t('还没有渲染。点「渲染这一镜」，或者「导入视频」。')" /></div>
         </div>
       </div>
-      <div class="field"><label>{{ t("和上一镜的关系") }}</label>
-        <div class="seg">
-          <button v-for="(label, v) in LINK_NAME" :key="v" type="button" :class="{ on: shot.link === v }" :disabled="i === 0 && v !== 'cut'"
-            @click="shot.link = v as Shot['link']">{{ label }}</button>
-        </div>
-        <span class="hint">{{ LINK_HINT[shot.link] || "" }}</span></div>
-      <div class="field">
-        <div class="block-head"><label class="label" style="flex: 1">{{ t("提示词") }}</label>
-          <BusyButton class="btn small" :busy-label="t('AI 正在写…')" :run="writePrompt">{{ t("AI 先写出来") }}</BusyButton>
-          <button v-if="shot.prompt" class="btn small ghost" @click="shot.prompt = ''">{{ t("改回自动") }}</button></div>
-        <textarea v-model="shot.prompt" class="code" rows="8" spellcheck="false"
-          :placeholder="t('留空：渲染时 AI 会根据上面的描述和出场卡片自动写，每次抽卡都会重新写一版。\n想固定提示词，就点「AI 先写出来」再修改。')"></textarea>
-      </div>
-      <div class="btn-row">
-        <BusyButton class="btn go" :busy-label="t('提交中…')" :run="() => renderShots(s, [shot!.id], 1)">{{ t("渲染这一镜") }}</BusyButton>
-        <BusyButton class="btn" :busy-label="t('提交中…')" :run="() => renderShots(s, [shot!.id], 2)">{{ t("再抽 2 条") }}</BusyButton>
-        <button class="btn" :disabled="!!importing" :title="t('用一段做好的视频当这一镜，不用渲染')" @click="importMenu">
-          <template v-if="importing"><i class="spin"></i>{{ importing }}</template><template v-else>{{ t("导入视频") }}</template></button>
-        <input ref="shotFileIn" type="file" hidden accept="video/mp4,video/quicktime,video/webm" @change="importFile" />
-      </div>
-      <div class="block"><h2>{{ t("这一镜的候选") }}</h2>
-        <TakeList :jobs="s.shotJobs(shot.id)" :ctx="takeCtx" :empty="t('还没有渲染。点「渲染这一镜」，或者「导入视频」。')" /></div>
     </template>
   </aside>
 </template>

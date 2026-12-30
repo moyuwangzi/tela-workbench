@@ -19,6 +19,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
+	"github.com/moyuwangzi/tela-workbench/internal/textutil"
 	"github.com/moyuwangzi/tela-workbench/internal/zipstream"
 )
 
@@ -641,37 +642,133 @@ func (s *Server) projectRender(r *http.Request) (any, error) {
 		if len(voices) > 0 && len(pics) == 0 {
 			return nil, apperr.User("「%s」用了参考声音，还需要至少一张参考图", name)
 		}
+		chained := idx > 0 && (shot.Link == "chain" || shot.Link == "extend")
+		first, last, mids := shot.Keyframes(chained, idx > 0 && shot.Link == "extend")
+		if len(mids) > 0 && len(pics)+len(mids) > director.MaxPics {
+			return nil, apperr.User("「%s」的参考图和中间关键帧加起来最多 %d 张", name, director.MaxPics)
+		}
 		recipe := "t2v"
 		switch {
-		case len(pics) > 0 || len(voices) > 0:
+		case len(pics) > 0 || len(voices) > 0 || len(mids) > 0:
 			recipe = "ref"
-		case shot.Link == "chain":
+		case last != "" && (first != "" || shot.Link == "chain"):
+			recipe = "fl2v" // 接上一镜: the first frame comes from the shot before
+		case first != "" || shot.Link == "chain":
 			recipe = "i2v"
 		}
 		if !s.Rules.Supports(recipe, nil) {
 			return nil, apperr.User("「%s」需要%s，「设置」里给它选的模型和 LoRA 不配套，去「设置」改一下", name, recipes.ByID(recipe).Name)
 		}
 		inputs := map[string]any{}
-		if recipe == "ref" {
-			refsList, audios := []any{}, []any{}
+		extra := model.Params{}
+		switch recipe {
+		case "ref":
+			refsList, audios, pinAt := []any{}, []any{}, []any{}
 			for _, c := range pics {
-				refsList = append(refsList, c.Src)
+				refsList, pinAt = append(refsList, c.Src), append(pinAt, -1.0)
+			}
+			for _, k := range mids { // pinned after the cast: <Picture n> keeps its number in the prompt
+				refsList, pinAt = append(refsList, k.Src), append(pinAt, k.At)
 			}
 			for _, c := range voices {
 				audios = append(audios, c.Src)
 			}
 			inputs = map[string]any{"refs": refsList, "audios": audios}
+			if len(mids) > 0 {
+				extra["pin_at"] = pinAt
+			}
+			if first != "" {
+				extra["first_frame_ref"] = first
+			}
+			if last != "" {
+				extra["last_frame_ref"] = last
+			}
+		case "fl2v", "i2v":
+			if first != "" {
+				inputs["first"] = []any{first}
+			}
+			if last != "" {
+				inputs["last"] = []any{last}
+			}
+		default:
+			if last != "" {
+				extra["last_frame_ref"] = last
+			}
 		}
 		for i := 0; i < count; i++ {
-			todo = append(todo, planned{recipe, model.Params{"inputs": inputs, "prompt": shot.Prompt,
+			params := model.Params{"inputs": inputs, "prompt": shot.Prompt,
 				"aspect": doc.Aspect, "quality": doc.Quality, "seconds": shot.Seconds, "sound": doc.Sound,
-				"seed": -1.0, "title": doc.Title + " · " + name}, sid})
+				"seed": -1.0, "title": doc.Title + " · " + name}
+			for k, v := range extra {
+				params[k] = v
+			}
+			todo = append(todo, planned{recipe, params, sid})
 		}
 	}
 	out := []map[string]any{}
 	for _, t := range todo {
 		j := jobs.New(t.recipe, "video", toParams(t.params))
 		j.Project, j.Shot, j.Origin = model.OptStr(doc.ID), model.OptStr(t.shot), "director"
+		if _, err := s.Jobs.Submit(j); err != nil {
+			return nil, err
+		}
+		out = append(out, s.Jobs.Public(j))
+	}
+	return out, nil
+}
+
+// shotKeyframe draws pictures for a shot's keyframes with the 出图 model: image jobs of the film (not takes of
+// the shot), marked keyframe_for so the shot lists them.
+func (s *Server) shotKeyframe(r *http.Request) (any, error) {
+	var req struct {
+		Idea  string `json:"idea"`
+		Cast  bool   `json:"cast"`
+		Count int    `json:"count"`
+	}
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	if n := len([]rune(strings.TrimSpace(req.Idea))); n < 1 || n > 2000 || req.Count < 1 || req.Count > 4 {
+		return nil, invalid("idea 要有 1 到 2000 个字，count 要在 1 到 4 之间")
+	}
+	doc, err := s.Director.Load(r.PathValue("pid"))
+	if err != nil {
+		return nil, err
+	}
+	idx, err := director.ShotIndex(doc, r.PathValue("sid"))
+	if err != nil {
+		return nil, err
+	}
+	shot := &doc.Shots[idx]
+	if !s.Rules.Supports("image", nil) {
+		return nil, apperr.User("「设置」里的出图模型不可用")
+	}
+	refsList := []any{}
+	if req.Cast {
+		lib, err := s.DB.GetLibrary()
+		if err != nil {
+			return nil, err
+		}
+		pics, _, err := director.ShotMaterials(lib, doc, shot)
+		if err != nil {
+			return nil, err
+		}
+		for _, c := range pics {
+			if len(refsList) < recipes.ByID("image").Slots[0].Max {
+				refsList = append(refsList, c.Src)
+			}
+		}
+	}
+	idea := strings.TrimSpace(req.Idea)
+	if doc.Style != "" {
+		idea += "\n画风：" + doc.Style
+	}
+	out := []map[string]any{}
+	for i := 0; i < req.Count; i++ {
+		j := jobs.New("image", "image", toParams(model.Params{"inputs": map[string]any{"refs": refsList}, "prompt": "",
+			"idea": idea, "aspect": doc.Aspect, "quality": "standard", "seed": -1.0, "keyframe_for": shot.ID,
+			"title": "关键帧 · " + textutil.Trunc(strings.TrimSpace(req.Idea), 30)}))
+		j.Project, j.Origin = model.OptStr(doc.ID), "keyframe"
 		if _, err := s.Jobs.Submit(j); err != nil {
 			return nil, err
 		}

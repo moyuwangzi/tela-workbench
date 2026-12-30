@@ -4,6 +4,7 @@
 import { ask } from "../../dialogs/confirm";
 import { reactive, ref } from "vue";
 import { AUDIO_ROLES, ROLE, useStudio } from "../../composables/studio";
+import Glyph from "../Glyph.vue";
 import { editEntry } from "../../dialogs/entries";
 import { pickExisting, viewMaterial } from "../../dialogs/open";
 import { vSortable } from "../../directives/sortable";
@@ -130,8 +131,13 @@ const moveCard = (from: number, to: number) => { moveItem(doc.cards, from, to); 
 </script>
 
 <template>
-  <aside class="cast">
-    <div class="cast-head"><h2>{{ t("本片素材") }}</h2></div>
+  <aside :class="['cast', { folded: !s.castOpen.value }]">
+    <div class="cast-head">
+      <h2 @click="s.castOpen.value || (s.castOpen.value = true)">{{ t("本片素材") }}</h2>
+      <button class="btn ghost icon fold" type="button" :aria-expanded="s.castOpen.value ? 'true' : 'false'"
+        :title="s.castOpen.value ? t('收起本片素材') : t('展开本片素材')" :aria-label="s.castOpen.value ? t('收起本片素材') : t('展开本片素材')"
+        @click="s.castOpen.value = !s.castOpen.value"><Glyph name="sidebar" /></button>
+    </div>
     <input ref="fileIn" type="file" hidden multiple accept="image/png,image/jpeg,image/webp,audio/*" @change="onFiles" />
     <div ref="tree" class="tree" role="tree" :aria-label="t('本片素材')" @keydown="keys">
       <div v-for="g in GROUPS" :key="g" class="tree-group">

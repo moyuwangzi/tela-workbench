@@ -40,6 +40,7 @@ import (
 type PromptWriter interface {
 	ShotPrompt(ctx context.Context, doc *model.Project, shot, prev *model.Shot, chained bool, frame string, extend bool) (string, error)
 	FrameEditPrompt(ctx context.Context, idea, frame string, ideogram bool) (string, error)
+	KeyframePrompt(ctx context.Context, idea string, inputs map[string][]string, aspect string) (string, error)
 }
 
 // Runner runs the queue.

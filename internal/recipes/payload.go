@@ -253,6 +253,10 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 			}
 			refList = append(refList, ref)
 		}
+		// director keyframes: the pictures after the cast are pinned to the frames they must show
+		if at := model.ToNums(p["pin_at"]); len(at) > 0 {
+			body["pins"] = pinList(at, len(images()), plan.Frames)
+		}
 	}
 	if ideo && len(refList) > 0 {
 		// --snapback (on by default) pastes the untouched pixels of ref[0] back, which only works when the output
@@ -273,6 +277,15 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 				return nil, err
 			}
 			body["first_frame"] = path
+		}
+	}
+	if lf := p.Str("last_frame_ref"); lf != "" {
+		if _, has := body["last_frame"]; !has {
+			path, err := pl.Refs.Resolve(lf)
+			if err != nil {
+				return nil, err
+			}
+			body["last_frame"] = path
 		}
 	}
 	if len(refList) > 0 {
@@ -397,4 +410,27 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 		body["size"] = so
 	}
 	return body, nil
+}
+
+// pinList is tela's --pins for n reference pictures: at[i] < 0 leaves picture i free, else it is pinned to the
+// frame that far in (seconds), kept clear of the first and last frame and of each other.
+func pinList(at []float64, n, frames int) string {
+	out := make([]string, n)
+	used := map[int]bool{}
+	for i := range out {
+		out[i] = "none"
+		if i >= len(at) || at[i] < 0 || frames < 5 {
+			continue
+		}
+		f := min(max(int(math.Round(at[i]*media.FPS)), 1), frames-2)
+		for used[f] && f < frames-2 {
+			f++
+		}
+		for used[f] && f > 1 {
+			f--
+		}
+		used[f] = true
+		out[i] = strconv.Itoa(f)
+	}
+	return strings.Join(out, ",")
 }
