@@ -1544,5 +1544,6 @@
 "AI 写配音提示词": "AI is writing the dubbing prompt",
 "AI 没写出配音的提示词": "The AI wrote no prompt for the dubbing",
 "只能给已经完成的视频配音": "Only finished videos can be dubbed",
-"这条视频不是这一镜的候选": "This video is not a take of this shot"
+"这条视频不是这一镜的候选": "This video is not a take of this shot",
+"上一镜头": "Previous shot"
 }

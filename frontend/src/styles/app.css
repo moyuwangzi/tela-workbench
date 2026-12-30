@@ -517,6 +517,12 @@ details.adv[open] summary { margin-bottom: 12px; }
 .drawer-head .num { font: 700 26px var(--tc); color: var(--marker-text); }
 .drawer-head input { flex: 1; max-width: 520px; font-weight: 600; }
 .drawer-head .of { margin-left: auto; font-size: 12.5px; color: var(--faint); }
+@media (max-width: 760px) {
+  .drawer-head { flex-wrap: wrap; }
+  .drawer-head .num { margin-right: auto; }
+  .drawer-head .of { display: none; }
+  .drawer-head input { order: 1; flex: 1 0 100%; max-width: none; }
+}
 .drawer-cols { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: 18px 34px; align-items: start; padding-top: 8px; }
 .drawer-main, .drawer-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 @container (max-width: 880px) { .drawer-cols { grid-template-columns: minmax(0, 1fr); } }

@@ -1544,5 +1544,6 @@
 "AI 写配音提示词": "La IA escribe el prompt del doblaje",
 "AI 没写出配音的提示词": "La IA no escribió el prompt del doblaje",
 "只能给已经完成的视频配音": "Solo se pueden doblar vídeos terminados",
-"这条视频不是这一镜的候选": "Este vídeo no es una toma de este plano"
+"这条视频不是这一镜的候选": "Este vídeo no es una toma de este plano",
+"上一镜头": "Plano anterior"
 }

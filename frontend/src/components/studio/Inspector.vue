@@ -124,6 +124,7 @@ async function importTake(x: Shot, ref: string) {
 }
 // ---------------------------------------------------------------- the drawer: fold back to the storyboard, step on
 const hasNext = computed(() => i.value >= 0 && i.value < doc.shots.length - 1);
+function prev() { if (i.value > 0) s.openShot(doc.shots[i.value - 1].id); }
 function next() { if (hasNext.value) s.openShot(doc.shots[i.value + 1].id); else s.addShot(); }
 function fold() {
   s.drawer.value = false;
@@ -172,6 +173,7 @@ const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onCh
         <button class="btn ghost icon fold" type="button" :title="t('收起，回到全部镜头')" :aria-label="t('收起，回到全部镜头')" @click="fold"><Glyph name="forward" /></button>
         <span class="num">{{ two(i + 1) }}</span><input v-model="shot.title" :placeholder="t('镜头标题')" :aria-label="t('镜头标题')" />
         <span class="of">{{ t("共 {n} 镜", { n: doc.shots.length }) }}</span>
+        <button class="btn" type="button" :disabled="i <= 0" @click="prev">{{ t("上一镜头") }}</button>
         <button class="btn" type="button" @click="next">{{ hasNext ? t("下一镜头") : t("增加镜头") }}</button>
       </div>
       <div class="drawer-cols">
