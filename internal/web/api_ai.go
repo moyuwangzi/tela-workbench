@@ -77,6 +77,30 @@ func (s *Server) makePrompt(r *http.Request) (any, error) {
 	})), nil
 }
 
+// translate: 提示词互译 in the prompt editor. Asked only by its two buttons: each call spends the user's tokens.
+func (s *Server) translate(r *http.Request) (any, error) {
+	var req struct {
+		Text      string `json:"text"`
+		To        string `json:"to"`
+		Reference string `json:"reference"`
+	}
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	to := strings.TrimSpace(req.To)
+	switch {
+	case strings.TrimSpace(req.Text) == "":
+		return nil, apperr.User("没有要翻译的内容")
+	case len([]rune(req.Text)) > 20000 || len([]rune(req.Reference)) > 20000:
+		return nil, apperr.User("提示词太长，翻译不了（最多 20000 个字）")
+	case to == "" || len([]rune(to)) > 40 || strings.ContainsAny(to, "\r\n"):
+		return nil, invalid("to 要写一种语言，最多 40 个字")
+	}
+	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
+		return s.Prompts.Translate(ctx, req.Text, to, req.Reference)
+	})), nil
+}
+
 type splitReq struct {
 	Story *string  `json:"story"`
 	Total *float64 `json:"total"`

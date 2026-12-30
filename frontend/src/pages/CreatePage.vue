@@ -10,7 +10,7 @@ import TakeList from "../components/TakeList.vue";
 import EmptySlot from "../components/create/EmptySlot.vue";
 import SlotCard from "../components/create/SlotCard.vue";
 import GuideDialog from "../dialogs/GuideDialog.vue";
-import { paintMask, pickExisting } from "../dialogs/open";
+import { editPrompt, paintMask, pickExisting } from "../dialogs/open";
 import { api, errText, runTask, upload } from "../lib/api";
 import { type CreateKind, createPath, kindOf, rememberKind } from "../lib/createKind";
 import { openDialog } from "../lib/dialogs";
@@ -159,6 +159,11 @@ async function writePrompt(label: (s: string) => void) {
   if (picked) s.aspect = picked;
   toast((res.problems.length ? t("写好了，但格式有问题，请看提示") : t("提示词写好了，可以直接生成，也可以先改"))
     + (picked ? t("；画幅按 AI 的建议改成了 {v}", { v: ASPECT_NAME[picked] || picked }) : ""));
+}
+async function openPrompt() {
+  const s = st.value;
+  const text = await editPrompt(s.prompt);
+  if (text !== undefined && text !== s.prompt) { s.prompt = text; s.problems = null; }
 }
 const showGuide = () => openDialog(GuideDialog, { name: current.value.name, guide: current.value.guide });
 
@@ -396,6 +401,7 @@ jobs.refresh();
         <div class="block-head">
           <h2>{{ t("提示词") }}</h2>
           <button v-if="current.guide" class="btn small ghost" @click="showGuide">{{ t("提示词怎么写") }}</button>
+          <button class="btn small" type="button" :title="t('放大编辑，可以翻译成自己的语言来改')" @click="openPrompt">{{ t("编辑") }}</button>
           <button v-if="st.prompt" class="btn small ghost" @click="st.prompt = ''; st.problems = null">{{ t("清空") }}</button>
         </div>
         <textarea v-model="st.prompt" class="code" spellcheck="false" :placeholder="t('点上面的「AI 写提示词」，或者直接在这里写英文提示词。')"

@@ -44,6 +44,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /api/tasks/{tid}", s.api(s.task))
 	mux.HandleFunc("GET /api/llm/status", s.api(s.llmStatus))
 	mux.HandleFunc("POST /api/prompt", s.api(s.makePrompt))
+	mux.HandleFunc("POST /api/translate", s.api(s.translate))
 	mux.HandleFunc("POST /api/cards/analyze", s.api(s.cardAnalyze))
 	mux.HandleFunc("POST /api/settings/llm/models", s.api(s.llmModels))
 

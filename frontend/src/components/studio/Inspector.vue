@@ -6,7 +6,7 @@ import BusyButton from "../BusyButton.vue";
 import TakeList from "../TakeList.vue";
 import { LINK_NAME, MAX_AUDIOS, MAX_PICS, ROLE, useStudio } from "../../composables/studio";
 import { chooseItems } from "../../dialogs/entries";
-import { pickExisting } from "../../dialogs/open";
+import { editPrompt, pickExisting } from "../../dialogs/open";
 import { api, errText, runTask, upload } from "../../lib/api";
 import { framesFor, srcUrl, timecode, two } from "../../lib/format";
 import { t, tr } from "../../lib/i18n";
@@ -85,6 +85,11 @@ async function writePrompt(label: (v: string) => void) {
   x.prompt = res.prompt;
   toast(res.problems.length ? t("写好了，格式提示：") + res.problems.map((p) => tr(p)).join(t("；")) : t("写好了，渲染时会用这版"));
 }
+async function openPrompt() {
+  const x = shot.value!;
+  const text = await editPrompt(x.prompt);
+  if (text !== undefined) x.prompt = text;
+}
 const shotFileIn = ref<HTMLInputElement>();
 const importing = ref<string | null>(null);
 function importMenu(ev: MouseEvent) {
@@ -125,7 +130,7 @@ async function importTake(x: Shot, ref: string) {
 // ---------------------------------------------------------------- the drawer: fold back to the storyboard, step on
 const hasNext = computed(() => i.value >= 0 && i.value < doc.shots.length - 1);
 function prev() { if (i.value > 0) s.openShot(doc.shots[i.value - 1].id); }
-function next() { if (hasNext.value) s.openShot(doc.shots[i.value + 1].id); else s.addShot(); }
+function next() { if (hasNext.value) s.openShot(doc.shots[i.value + 1].id); }
 function fold() {
   s.drawer.value = false;
   requestAnimationFrame(() => (document.querySelector(".strip .shot.on") as HTMLElement | null)?.focus());
@@ -173,8 +178,11 @@ const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onCh
         <button class="btn ghost icon fold" type="button" :title="t('收起，回到全部镜头')" :aria-label="t('收起，回到全部镜头')" @click="fold"><Glyph name="forward" /></button>
         <span class="num">{{ two(i + 1) }}</span><input v-model="shot.title" :placeholder="t('镜头标题')" :aria-label="t('镜头标题')" />
         <span class="of">{{ t("共 {n} 镜", { n: doc.shots.length }) }}</span>
-        <button class="btn" type="button" :disabled="i <= 0" @click="prev">{{ t("上一镜头") }}</button>
-        <button class="btn" type="button" @click="next">{{ hasNext ? t("下一镜头") : t("增加镜头") }}</button>
+        <div class="steps">
+          <button class="btn" type="button" :title="t('在最后加一个镜头')" @click="s.addShot()">{{ t("增加镜头") }}</button>
+          <button class="btn" type="button" :disabled="i <= 0" @click="prev">{{ t("上一镜头") }}</button>
+          <button class="btn" type="button" :disabled="!hasNext" @click="next">{{ t("下一镜头") }}</button>
+        </div>
       </div>
       <div class="drawer-cols">
         <div class="drawer-main">
@@ -229,6 +237,7 @@ const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onCh
           <div class="field">
             <div class="block-head"><label class="label" style="flex: 1">{{ t("提示词") }}</label>
               <BusyButton class="btn small" :busy-label="t('AI 正在写…')" :run="writePrompt">{{ t("AI 先写出来") }}</BusyButton>
+              <button class="btn small" type="button" :title="t('放大编辑，可以翻译成自己的语言来改')" @click="openPrompt">{{ t("编辑") }}</button>
               <button v-if="shot.prompt" class="btn small ghost" @click="shot.prompt = ''">{{ t("改回自动") }}</button></div>
             <textarea v-model="shot.prompt" class="code" rows="8" spellcheck="false"
               :placeholder="t('留空：渲染时 AI 会根据上面的描述和出场卡片自动写，每次抽卡都会重新写一版。\n想固定提示词，就点「AI 先写出来」再修改。')"></textarea>

@@ -43,6 +43,10 @@ const TelaSpec = defineAsyncComponent(() => import("./TelaSpec.vue"));
 /** the settings a tela-made file carries */
 export const telaSpec = (meta: TelaMeta) => openDialog(TelaSpec, { meta });
 
+const PromptEditor = defineAsyncComponent(() => import("./PromptEditor.vue"));
+/** a prompt, large, with its translation beside it; resolves with the English (undefined when closed unsaved) */
+export const editPrompt = (prompt: string) => openDialog<string>(PromptEditor, { prompt });
+
 const MaskEditor = defineAsyncComponent(() => import("./MaskEditor.vue"));
 /** 局部重绘: paint where the original is redrawn; resolves with the saved mask (undefined when closed) */
 export const paintMask = (src: string, width: number, height: number, mask?: string | null) =>
