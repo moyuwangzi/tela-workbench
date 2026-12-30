@@ -6,6 +6,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 
@@ -75,6 +76,21 @@ func generic(v any) any {
 	var out any
 	json.Unmarshal(b, &out)
 	return out
+}
+
+// withoutSnapback is one difference from the Python version on purpose: for a checkpoint in a subfolder (the
+// request names no model) tela serve refuses snapback=off, so it is not sent (see offSize).
+func withoutSnapback(v any) any {
+	body, _ := v.(map[string]any)
+	opts, _ := body["options"].([]any)
+	if _, named := body["model"]; named || len(opts) == 0 {
+		return v
+	}
+	opts = slices.DeleteFunc(opts, func(o any) bool { return o == "snapback=off" })
+	if body["options"] = opts; len(opts) == 0 {
+		delete(body, "options")
+	}
+	return body
 }
 
 func TestParityRecipes(t *testing.T) {
@@ -163,8 +179,9 @@ func TestParityRecipes(t *testing.T) {
 				}
 				body["seed"] = "random"
 			}
-			if got := normalize(body); !reflect.DeepEqual(got, generic(c.Payload)) {
-				t.Errorf("%s: payload\n got  %v\n want %v", name, got, c.Payload)
+			want := withoutSnapback(generic(c.Payload))
+			if got := normalize(body); !reflect.DeepEqual(got, want) {
+				t.Errorf("%s: payload\n got  %v\n want %v", name, got, want)
 			}
 			if got := normalize(j.Params); !reflect.DeepEqual(got, generic(c.ParamsAfter)) {
 				t.Errorf("%s: params after\n got  %v\n want %v", name, got, c.ParamsAfter)

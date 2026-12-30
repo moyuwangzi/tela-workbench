@@ -542,6 +542,10 @@ details.adv[open] summary { margin-bottom: 12px; }
 .key.draft { width: 84px; }
 .key.draft button.frame { padding: 0; border: 0; cursor: pointer; }
 .key.draft button.frame:hover { box-shadow: 0 0 0 2px var(--marker); }
+.dub-shot { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 18px; min-width: min(820px, 88vw); }
+.dub-shot video { width: 100%; max-height: 62vh; background: var(--pit); border-radius: var(--radius-s); }
+.dub-form { display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 760px) { .dub-shot { grid-template-columns: 1fr; } }
 .draw-key { display: flex; flex-direction: column; gap: 12px; min-width: min(520px, 84vw); }
 .chips { display: flex; flex-wrap: wrap; gap: 6px; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px 3px 3px; border-radius: 20px;

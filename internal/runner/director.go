@@ -21,6 +21,8 @@ func (r *Runner) prepare(origin string) func(context.Context, *model.Job) error 
 		return r.prepareFrameEdit
 	case "keyframe":
 		return r.prepareKeyframe
+	case "shot_dub":
+		return r.prepareShotDub
 	}
 	return nil
 }
@@ -177,6 +179,28 @@ func (r *Runner) prepareKeyframe(ctx context.Context, j *model.Job) error {
 	}
 	if prompt == "" {
 		return apperr.Upstream("AI 没写出关键帧的提示词")
+	}
+	p["prompt"], p["prompt_auto"] = prompt, true
+	r.save(j)
+	return nil
+}
+
+// prepareShotDub writes the prompt of a director 重新配音 from the idea and the take's picture.
+func (r *Runner) prepareShotDub(ctx context.Context, j *model.Job) error {
+	p := j.Params
+	if strings.TrimSpace(p.Str("prompt")) != "" {
+		return nil
+	}
+	if err := r.needPrompts(); err != nil {
+		return err
+	}
+	r.stage(j, "AI 写配音提示词")
+	prompt, err := r.Prompts.DubPrompt(ctx, p.Str("idea"), p.Inputs())
+	if err != nil {
+		return err
+	}
+	if prompt == "" {
+		return apperr.Upstream("AI 没写出配音的提示词")
 	}
 	p["prompt"], p["prompt_auto"] = prompt, true
 	r.save(j)

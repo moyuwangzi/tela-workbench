@@ -265,8 +265,16 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 		aspect := p.Str("aspect")
 		if (r.ID == "imgedit" || p.Bool("frame_src")) && len(refList) == 1 && (aspect == "" || aspect == "auto") && !p.Bool("size_override") {
 			delete(body, "size")
-		} else {
+		} else if !strings.Contains(prof.Checkpoint, "/") {
 			opts = append(opts, "snapback=off")
+		} else {
+			size := p.Str("size_override")
+			if size == "" {
+				size = fmt.Sprint(body["size"])
+			}
+			if refList[0], err = pl.offSize(refList[0], size, derived("_ref.png")); err != nil {
+				return nil, err
+			}
 		}
 	}
 	// director shots and continuations add an extra first frame on top of references
@@ -410,6 +418,21 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 		body["size"] = so
 	}
 	return body, nil
+}
+
+// offSize turns snapback off without the option: tela serve (0.6.2) takes a default checkpoint kept in a subfolder
+// for an H3 model and refuses Ideogram's options. Snapback only runs when the output is exactly as large as the
+// first reference, so a reference of that size goes in 2 px larger.
+func (pl Planner) offSize(ref, size, out string) (string, error) {
+	info, err := pl.Media.Probe(ref)
+	if err != nil {
+		return "", err
+	}
+	w, h := int(info.Width), int(info.Height)
+	if size != fmt.Sprintf("%dx%d", w, h) && size != fmt.Sprintf("%dx%d", h, w) { // either way up: EXIF rotation
+		return ref, nil
+	}
+	return out, pl.Media.Grow(ref, 2, out)
 }
 
 // pinList is tela's --pins for n reference pictures: at[i] < 0 leaves picture i free, else it is pinned to the

@@ -109,14 +109,16 @@ export async function createStudio(pid: string) {
   watch(castOpen, (v) => writeFlag(CAST_KEY, v));
   function openShot(id: string) { sel.value = id; drawer.value = true; }
   watch(() => shot.value, (x) => { if (!x) drawer.value = false; });
-  /** a new shot at the end, carrying the cast of the one before; it opens in the drawer */
-  function addShot() {
+  /** a new shot after `at` (default: at the end), carrying that shot's cast; it opens in the drawer */
+  function addShot(at = doc.shots.length - 1, link?: Shot["link"]): Shot {
     const x: Shot = { id: uid(), title: "", seconds: 4, text: "", dialogue: "", cards: [], refs: [], keys: [],
-      link: doc.shots.length ? "chain" : "cut", prompt: "", chosen: null };
-    const prev = doc.shots[doc.shots.length - 1];
+      link: link || (doc.shots.length ? "chain" : "cut"), prompt: "", chosen: null };
+    const prev = doc.shots[at];
     if (prev) { x.cards = [...prev.cards]; x.refs = (prev.refs || []).map((r) => ({ id: r.id, items: [...r.items] })); }
-    doc.shots.push(x);
+    doc.shots.splice(at + 1, 0, x);
+    if (doc.shots[0]) doc.shots[0].link = "cut";
     openShot(x.id);
+    return x;
   }
 
   // the pixel size each shot renders at, from 画幅 + 画质 (the buttons only say "9:16" and "标准")

@@ -47,6 +47,11 @@ func (t *Tools) FrameAt(video string, at float64, out string) error {
 	return t.FFmpeg(short, "-ss", f3(math.Max(0, at)), "-i", video, "-frames:v", "1", out)
 }
 
+// Grow writes a picture scaled up by px pixels each way.
+func (t *Tools) Grow(img string, px int, out string) error {
+	return t.FFmpeg(short, "-i", img, "-vf", fmt.Sprintf("scale=iw+%d:ih+%d:flags=lanczos", px, px), "-frames:v", "1", out)
+}
+
 // LastFrame writes the final frame.
 func (t *Tools) LastFrame(video, out string) error {
 	return t.FFmpeg(short, "-sseof", "-0.2", "-i", video, "-update", "1", "-frames:v", "1", out)

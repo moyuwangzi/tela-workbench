@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/moyuwangzi/tela-workbench/internal/model"
 )
 
 // A shot's keyframes decide the recipe and land in the job as tela will need them.
@@ -107,6 +109,24 @@ func TestShotKeyframes(t *testing.T) {
 	var e map[string]any
 	if code := c.do("POST", "/api/projects/"+pid+"/shots/s6/keyframe", map[string]any{"idea": " ", "count": 1}, &e); code != 422 && code != 400 {
 		t.Errorf("empty idea %d %v", code, e)
+	}
+
+	// 重新配音 of a take: another take of the same shot, under the one it came from
+	take := &model.Job{ID: "261230-100000-aaaa", Recipe: "ref", Kind: "video", Status: model.Done, Output: "261230-100000-aaaa.mp4",
+		Project: model.OptStr(pid), Shot: "s6", Created: 1, Params: model.Params{}}
+	if err := c.db.InsertJob(take); err != nil {
+		t.Fatal(err)
+	}
+	var dubbed []map[string]any
+	if code := c.do("POST", "/api/projects/"+pid+"/shots/s6/dub", map[string]any{"take": take.ID, "idea": "她轻声说：走吧", "count": 2}, &dubbed); code != 200 || len(dubbed) != 2 {
+		t.Fatalf("dub %d %v", code, dubbed)
+	}
+	dp = dubbed[0]["params"].(map[string]any)
+	if dubbed[0]["recipe"] != "dub" || dubbed[0]["parent"] != take.ID || dubbed[0]["shot"] != "s6" || dp["inputs"].(map[string]any)["video"].([]any)[0] != "o:"+take.Output {
+		t.Errorf("dubbed %v", dubbed[0])
+	}
+	if code := c.do("POST", "/api/projects/"+pid+"/shots/s5/dub", map[string]any{"take": take.ID, "idea": "x", "count": 1}, &e); code == 200 {
+		t.Errorf("dub of another shot's take: %d %v", code, e)
 	}
 
 	// the pictures count as used

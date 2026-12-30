@@ -777,6 +777,57 @@ func (s *Server) shotKeyframe(r *http.Request) (any, error) {
 	return out, nil
 }
 
+// shotDub is 重新配音 of one take of a shot: the picture stays, new sound is written from the idea. The result
+// is another take of the same shot (under the take it came from), not chosen until the user picks it.
+func (s *Server) shotDub(r *http.Request) (any, error) {
+	var req struct {
+		Take  string `json:"take"`
+		Idea  string `json:"idea"`
+		Count int    `json:"count"`
+	}
+	if err := decode(r, &req); err != nil {
+		return nil, err
+	}
+	if n := len([]rune(strings.TrimSpace(req.Idea))); n < 1 || n > 2000 || req.Count < 1 || req.Count > 4 {
+		return nil, invalid("idea 要有 1 到 2000 个字，count 要在 1 到 4 之间")
+	}
+	doc, err := s.Director.Load(r.PathValue("pid"))
+	if err != nil {
+		return nil, err
+	}
+	idx, err := director.ShotIndex(doc, r.PathValue("sid"))
+	if err != nil {
+		return nil, err
+	}
+	shot := &doc.Shots[idx]
+	src, err := s.finished(req.Take, "只能给已经完成的视频配音")
+	if err != nil {
+		return nil, err
+	}
+	if src.Kind != "video" || string(src.Project) != doc.ID || string(src.Shot) != shot.ID {
+		return nil, apperr.User("这条视频不是这一镜的候选")
+	}
+	if !s.Rules.Supports("dub", nil) {
+		return nil, apperr.User("「%s」需要%s，「设置」里给它选的模型和 LoRA 不配套，去「设置」改一下", "配音", recipes.ByID("dub").Name)
+	}
+	name := shot.Title
+	if name == "" {
+		name = "镜头"
+	}
+	out := []map[string]any{}
+	for i := 0; i < req.Count; i++ {
+		j := jobs.New("dub", "video", toParams(model.Params{"inputs": map[string]any{"video": []any{"o:" + src.Output}},
+			"prompt": "", "idea": strings.TrimSpace(req.Idea), "sound": "generate", "seed": -1.0, "aspect": "auto",
+			"quality": doc.Quality, "title": doc.Title + " · " + name + " · 配音"}))
+		j.Parent, j.Project, j.Shot, j.Origin = model.OptStr(src.ID), src.Project, src.Shot, "shot_dub"
+		if _, err := s.Jobs.Submit(j); err != nil {
+			return nil, err
+		}
+		out = append(out, s.Jobs.Public(j))
+	}
+	return out, nil
+}
+
 // projectFinish queues 二采 / 放大 of the chosen take of each listed shot.
 func (s *Server) projectFinish(r *http.Request) (any, error) {
 	var req struct {

@@ -17,6 +17,8 @@ import type { Entry, Job, LibKind, Media, Shot } from "../../lib/types";
 import { renderShots } from "./actions";
 import Glyph from "../Glyph.vue";
 import ShotKeys from "./ShotKeys.vue";
+import DubShot from "../../dialogs/DubShot.vue";
+import { openDialog } from "../../lib/dialogs";
 
 const s = useStudio();
 const { doc } = s;
@@ -60,7 +62,9 @@ const usage = computed(() => {
   }
   return { pics, snds };
 });
-const over = computed(() => usage.value.pics > MAX_PICS || usage.value.snds > MAX_AUDIOS);
+// frames in between share the picture slots with the cast (无缝续拍 sends no keyframes)
+const midKeys = computed(() => (shot.value && shot.value.link !== "extend" ? (shot.value.keys || []).filter((k) => k.pos === "mid").length : 0));
+const over = computed(() => usage.value.pics + midKeys.value > MAX_PICS || usage.value.snds > MAX_AUDIOS);
 const groups = computed(() => LIB_KINDS.filter((k) => s.castOf(k).length));
 const own = computed(() => doc.cards.filter((c) => c.role !== "music"));
 function tile(x: Shot, e: Entry) {
@@ -137,7 +141,27 @@ function esc(e: KeyboardEvent) {
 onMounted(() => window.addEventListener("keydown", esc));
 onBeforeUnmount(() => window.removeEventListener("keydown", esc));
 const chosenId = computed(() => (shot.value ? s.currentTake(shot.value)?.id : null));
-const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onChoose: (j: Job) => { if (shot.value) shot.value.chosen = j.id; } }));
+// 续拍: this take becomes the shot's choice and a 无缝续拍 shot goes right after it; 重新配音: another take here
+function extendFrom(j: Job) {
+  const at = i.value, x = shot.value;
+  if (!x) return;
+  x.chosen = j.id;
+  const after = doc.shots[at + 1];
+  s.addShot(at, "extend");
+  toast(after && after.link !== "cut"
+    ? t("第 {n} 镜后面加了一个无缝续拍的镜头。原来的下一镜现在接在这个新镜头后面。", { n: at + 1 })
+    : t("第 {n} 镜后面加了一个无缝续拍的镜头：写好接下来发生什么，再渲染。", { n: at + 1 }));
+}
+async function dubTake(j: Job) {
+  const x = shot.value;
+  if (!x) return;
+  await s.flush();
+  const idea = [x.dialogue ? t("台词（原话）：") + x.dialogue : "", x.text ? t("画面：") + x.text : ""].filter(Boolean).join("\n");
+  const n = await openDialog<number>(DubShot, { pid: s.pid, sid: x.id, job: j, idea });
+  if (n) { s.refresh(); toast(t("正在配音，配好后出现在这一镜的候选里")); }
+}
+const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onChoose: (j: Job) => { if (shot.value) shot.value.chosen = j.id; },
+  onExtend: extendFrom, onDub: dubTake }));
 </script>
 
 <template>
@@ -164,7 +188,7 @@ const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onCh
           <div class="field">
             <div class="block-head"><label class="label" style="flex: 1">{{ t("出场") }}</label>
               <span :class="['hint', { warn: over }]" :title="over ? t('超出了一个镜头能参考的数量，点开出场的卡片少选几个') : ''">
-                {{ t("参考图 {pics}/{MAX_PICS} · 声音 {snds}/{MAX_AUDIOS}", { pics: usage.pics, MAX_PICS, snds: usage.snds, MAX_AUDIOS }) }}</span></div>
+                {{ t("参考图 {pics}/{MAX_PICS} · 声音 {snds}/{MAX_AUDIOS}", { pics: usage.pics + midKeys, MAX_PICS, snds: usage.snds, MAX_AUDIOS }) }}</span></div>
             <div class="cast-pick">
               <p v-if="!groups.length && !own.length" class="hint" style="margin: 0">{{ t("先在左边「本片素材」里点 + 导入演员、场景、道具，这里就能勾选。") }}</p>
               <div v-for="k in groups" :key="k" class="cast-group">

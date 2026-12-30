@@ -1530,5 +1530,19 @@
 "首帧 · 0 秒": "First frame · 0 s",
 "AI 写关键帧提示词": "AI is writing the keyframe prompt",
 "AI 没写出关键帧的提示词": "The AI wrote no prompt for the keyframe",
-"「{0}」的参考图和中间关键帧加起来最多 {1} 张": "“{0}”: reference pictures and frames in between can be at most {1} together"
+"「{0}」的参考图和中间关键帧加起来最多 {1} 张": "“{0}”: reference pictures and frames in between can be at most {1} together",
+"第 {n} 镜后面加了一个无缝续拍的镜头。原来的下一镜现在接在这个新镜头后面。": "Added a seamless-extension shot after shot {n}. The shot that followed now continues from this new one.",
+"第 {n} 镜后面加了一个无缝续拍的镜头：写好接下来发生什么，再渲染。": "Added a seamless-extension shot after shot {n}: write what happens next, then render.",
+"台词（原话）：": "Lines (word for word): ",
+"画面：": "Picture: ",
+"正在配音，配好后出现在这一镜的候选里": "Dubbing; the result will appear among this shot's takes",
+"开始配音": "Start dubbing",
+"声音怎么配": "What it should sound like",
+"写台词（谁说、原话）、环境声和动作声，要不要配乐。可以用中文。": "Write the lines (who says what, word for word), ambience and action sounds, and whether there is music. Any language works.",
+"配几条": "How many",
+"画面一帧不改，只换声音。配好的视频出现在这一镜的候选里，听过满意再点「选这条」。": "The picture stays exactly as it is; only the sound changes. The dubbed video appears among this shot's takes; listen, then choose it if you like it.",
+"AI 写配音提示词": "AI is writing the dubbing prompt",
+"AI 没写出配音的提示词": "The AI wrote no prompt for the dubbing",
+"只能给已经完成的视频配音": "Only finished videos can be dubbed",
+"这条视频不是这一镜的候选": "This video is not a take of this shot"
 }

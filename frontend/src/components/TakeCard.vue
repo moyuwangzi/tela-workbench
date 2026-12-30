@@ -2,6 +2,8 @@
 export interface TakeCtx {
   onReuse?: (job: Job) => void;
   onChoose?: (job: Job) => void;
+  onExtend?: (job: Job) => void; // 续拍 stays where the take is (导演台: a new shot after it)
+  onDub?: (job: Job) => void; // 重新配音 likewise (导演台: another take of the shot)
   chosenId?: string | null;
   compact?: boolean; // no 删除 (the viewer)
   inViewer?: boolean; // the media plays in place instead of opening the viewer
@@ -103,8 +105,9 @@ const more = computed(() => {
   if (props.ctx.onReuse && j.kind !== "film" && j.recipe !== "import") out.push([t("复用参数"), () => props.ctx.onReuse!(j)]);
   if (j.status === "done" && j.kind !== "image") {
     out.push([t("导出首帧 / 尾帧"), () => exportFrames(j)]);
-    out.push([t("续拍：接着往下拍"), () => useIn("extend")]);
-    out.push([t("重新配音"), () => useIn("dub")]);
+    const ctx = props.ctx;
+    out.push([t("续拍：接着往下拍"), () => (ctx.onExtend ? (closeAllDialogs(), ctx.onExtend(j)) : useIn("extend"))]);
+    out.push([t("重新配音"), () => (ctx.onDub ? (closeAllDialogs(), ctx.onDub(j)) : useIn("dub"))]);
   }
   if (!props.ctx.compact) {
     out.push([t("删除"), async () => {
@@ -158,7 +161,7 @@ const moreMenu = (e: MouseEvent) => popMenu(e.currentTarget as HTMLElement, more
             @click="ctx.onChoose(job)">{{ ctx.chosenId === job.id ? t("已选用") : t("选这条") }}</button>
           <button v-if="job.status === 'done' && job.kind !== 'film' && (job.can_refine || job.can_upscale)" class="btn small"
             :title="t('二采重绘细节，或用放大模型放大')" @click="refineDialog(job)">{{ t("提升画质") }}</button>
-          <button v-if="job.status === 'done' && parent && parent.status === 'done'" class="btn small"
+          <button v-if="job.status === 'done' && parent && parent.status === 'done' && job.recipe !== 'dub'" class="btn small"
             :title="t('拖动分割线对比前后')" @click="compare(parent, job)">{{ t("对比原版") }}</button>
           <button v-else-if="job.status === 'done' && job.edit_source" class="btn small"
             :title="t('拖动分割线对比改图前后')" @click="compare(job.edit_source, job, 'edit')">{{ t("对比原图") }}</button>

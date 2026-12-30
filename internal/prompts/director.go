@@ -383,6 +383,16 @@ func (w *Writer) KeyframePrompt(ctx context.Context, idea string, inputs map[str
 	return p, nil
 }
 
+// DubPrompt writes the prompt of a director 重新配音 (the whole take, its picture kept).
+func (w *Writer) DubPrompt(ctx context.Context, idea string, inputs map[string][]string) (string, error) {
+	res, err := w.ForRecipe(ctx, "dub", idea, inputs, 0, "generate", 0, "auto", Inpaint{})
+	if err != nil {
+		return "", err
+	}
+	p, _ := res["prompt"].(string)
+	return p, nil
+}
+
 func notAttached(path string) string {
 	if path == "" {
 		return ", not attached here"

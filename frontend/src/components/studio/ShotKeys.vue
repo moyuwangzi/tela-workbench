@@ -3,7 +3,7 @@
 // second. Each comes from an upload, 作品 / 素材, a cast card's picture, or is drawn by the 出图 model (those
 // drafts wait below until one is put to use). 接上一镜 takes its first frame from the shot before; 无缝续拍
 // locks the start, so it takes no keyframes.
-import { computed, ref } from "vue";
+import { computed, ref, watch } from "vue";
 import Glyph from "../Glyph.vue";
 import RemoveButton from "../RemoveButton.vue";
 import { MAX_PICS, useStudio } from "../../composables/studio";
@@ -48,16 +48,19 @@ function setKey(pos: ShotKey["pos"], src: string, replacing?: ShotKey) {
     return;
   }
   // the middle of the widest gap between the frames already there
-  const marks = [0, ...mids.value.map((k) => k.at || 0), length.value];
-  let at = length.value / 2, gap = 0;
+  const marks = [0, ...mids.value.map((k) => k.at || 0), shot.value.seconds];
+  let at = shot.value.seconds / 2, gap = 0;
   for (let n = 1; n < marks.length; n++) if (marks[n] - marks[n - 1] > gap) { gap = marks[n] - marks[n - 1]; at = (marks[n] + marks[n - 1]) / 2; }
-  list.push({ src, pos: "mid", at: Math.round(at * 10) / 10 });
+  list.push({ src, pos: "mid", at: inside(at) });
 }
 function removeKey(k: ShotKey) { const list = keyList(shot.value); list.splice(list.indexOf(k), 1); }
-function clampAt(k: ShotKey) {
-  const v = Number(k.at);
-  k.at = Number.isFinite(v) ? Math.round(Math.min(Math.max(v, 0.3), Math.max(0.3, length.value - 0.3)) * 10) / 10 : length.value / 2;
+// a frame in between stays inside the shot (0.3 s from either end), as the server keeps it
+const inside = (v: number) => Math.round(Math.min(Math.max(v, 0.3), Math.max(0.3, shot.value.seconds - 0.3)) * 10) / 10;
+function setAt(k: ShotKey, el: HTMLInputElement) {
+  if (el.value.trim() !== "" && Number.isFinite(Number(el.value))) k.at = inside(Number(el.value));
+  el.value = String(k.at);
 }
+watch(() => shot.value.seconds, () => { for (const k of mids.value) if (inside(k.at || 0) !== k.at) k.at = inside(k.at || 0); });
 
 // ---------------------------------------------------------------- where a picture comes from
 const fileIn = ref<HTMLInputElement>();
@@ -156,13 +159,13 @@ function zoom(k: ShotKey) {
           <span class="key-cap">{{ t("首帧 · 0 秒") }}</span>
         </div>
         <!-- 中间帧 -->
-        <div v-for="k in mids" :key="k.src + k.at" class="key">
+        <div v-for="k in mids" :key="keys.indexOf(k)" class="key">
           <div class="frame zoomable" tabindex="0" role="button" :aria-label="t('放大查看中间帧')" @click="zoom(k)" @keydown.self.enter.prevent="zoom(k)">
             <img :src="srcUrl(k.src)" alt="" />
             <button class="zoom" type="button" :title="t('换一张')" :aria-label="t('换一张中间帧')" @click.stop="(e) => sources(e, 'mid', k)"><Glyph name="more" /></button></div>
           <RemoveButton :label="t('中间帧')" @remove="removeKey(k)" />
-          <label class="key-cap at">{{ t("第") }}<input v-model.number="k.at" type="number" min="0.3" :max="Math.max(0.3, length - 0.3)" step="0.1"
-            :aria-label="t('中间帧在第几秒')" @change="clampAt(k)" />{{ t("秒") }}</label>
+          <label class="key-cap at">{{ t("第") }}<input :value="k.at" type="number" min="0.3" :max="Math.max(0.3, shot.seconds - 0.3)" step="0.1"
+            :aria-label="t('中间帧在第几秒')" @change="(e) => setAt(k, e.target as HTMLInputElement)" />{{ t("秒") }}</label>
         </div>
         <button class="frame key-empty add-mid" type="button" :disabled="!roomMid || uploading" :title="roomMid ? t('视频要在这一秒正好是这张图') : midBlocked"
           @click="(e) => sources(e, 'mid')"><span>{{ t("+ 中间帧") }}</span></button>
