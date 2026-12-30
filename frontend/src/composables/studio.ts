@@ -93,6 +93,12 @@ export async function createStudio(pid: string) {
     const refined = all.filter((j) => j.status === "done");
     return refined.find((j) => j.id === s.chosen) || done[0] || null;
   }
+  /** the prompt the AI wrote by itself for the shot's latest render (dubs and refine passes aside), if any */
+  const autoPrompt = (s: Shot): string => {
+    const j = shotJobs(s.id).filter((x) => !x.parent && x.params?.prompt_auto && x.params.prompt)
+      .reduce<Job | null>((a, b) => (a && a.created >= b.created ? a : b), null);
+    return String(j?.params?.prompt || "");
+  };
   const totalSeconds = computed(() => doc.shots.reduce((a, s) => a + framesFor(s.seconds) / 24, 0));
   const cardById = (id: string): Card | undefined => doc.cards.find((c) => c.id === id);
   function entryOf(id: string): [LibKind | null, Entry | null] {
@@ -138,7 +144,7 @@ export async function createStudio(pid: string) {
   });
 
   return { dispose, pid, doc, lib, sel, picked, saved, jobs, shot, res, totalSeconds, flush, loadLibrary, syncCast,
-    shotIndex, shotJobs, currentTake, cardById, entryOf, castOf, shotsUsing, refresh: () => store.refresh(),
+    shotIndex, shotJobs, currentTake, autoPrompt, cardById, entryOf, castOf, shotsUsing, refresh: () => store.refresh(),
     drawer, castOpen, openShot, addShot };
 }
 

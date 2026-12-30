@@ -922,7 +922,7 @@
 "留空 = 按模型推荐：{default_sampling}。": "Vacío = lo que recomienda el modelo: {default_sampling}.",
 "留空 = 设置里的步数": "Vacío = pasos de Ajustes",
 "留空 = 随机": "Vacío = aleatoria",
-"留空：渲染时 AI 会根据上面的描述和出场卡片自动写，每次抽卡都会重新写一版。\n想固定提示词，就点「AI 先写出来」再修改。": "Déjalo vacío y la IA lo escribirá al renderizar a partir de la descripción y las tarjetas, una versión nueva en cada toma.\nPara fijar un prompt, pulsa «Escribirlo ya con IA» y edítalo.",
+"留空：渲染时 AI 会根据画面描述和出场卡片自动写，写好后显示在这里；每次渲染都会重新写一版。\n想先看提示词，就点「AI 先写出来」。": "Déjalo vacío: la IA lo escribe a partir de la descripción y el reparto al renderizar y lo muestra aquí; cada render recibe uno nuevo.\nPara ver antes el prompt, pulsa «Escribirlo ya con IA».",
 "直接出片": "Tal cual",
 "看不出「{0}」该放哪个文件夹，在下载框旁边选一个再试": "No se sabe en qué carpeta va «{0}»: elige una junto al enlace y vuelve a intentarlo",
 "看看这台电脑还缺什么，缺的大多能在这里一键补上。诊断包里是版本、设置、最近任务的报错和日志，不含密钥和提示词，遇到问题可以发给别人帮忙看。": "Mira qué le falta todavía a este equipo; casi todo se puede añadir aquí con un clic. El archivo de diagnóstico contiene versiones, ajustes, errores de tareas recientes y registros, sin claves ni prompts: envíaselo a quien pueda ayudarte si algo falla.",
@@ -1573,5 +1573,8 @@
 "AI 没有给出译文，再试一次": "La IA no dio ninguna traducción, inténtalo de nuevo",
 "没有要翻译的内容": "No hay nada que traducir",
 "提示词太长，翻译不了（最多 20000 个字）": "El prompt es demasiado largo para traducirlo (máximo 20 000 caracteres)",
-"自定义": "Personalizado"
+"自定义": "Personalizado",
+"固定这版": "Fijar este",
+"以后渲染都用这一版，不再重新写": "Usar esta versión en todos los renders a partir de ahora",
+"AI 上次渲染时自动写的。再渲染会重新写一版；修改它，或点「固定这版」，以后就用这版。": "Escrito por la IA para el último render. El próximo render escribe uno nuevo; edítalo o pulsa «Fijar este» para usar esta versión a partir de ahora."
 }

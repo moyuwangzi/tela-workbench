@@ -922,7 +922,7 @@
 "留空 = 按模型推荐：{default_sampling}。": "Empty = the model's recommendation: {default_sampling}.",
 "留空 = 设置里的步数": "Empty = steps from Settings",
 "留空 = 随机": "Empty = random",
-"留空：渲染时 AI 会根据上面的描述和出场卡片自动写，每次抽卡都会重新写一版。\n想固定提示词，就点「AI 先写出来」再修改。": "Leave empty and the AI writes it from the description and cards at render time, a fresh version for every take.\nTo keep one prompt, click “Write it now with AI” and edit it.",
+"留空：渲染时 AI 会根据画面描述和出场卡片自动写，写好后显示在这里；每次渲染都会重新写一版。\n想先看提示词，就点「AI 先写出来」。": "Leave empty: the AI writes it from the description and the cast when rendering, then shows it here; every render gets a new one.\nTo see a prompt first, press “Write it now with AI”.",
 "直接出片": "As rendered",
 "看不出「{0}」该放哪个文件夹，在下载框旁边选一个再试": "Can't tell which folder “{0}” belongs in: pick one next to the link box and try again",
 "看看这台电脑还缺什么，缺的大多能在这里一键补上。诊断包里是版本、设置、最近任务的报错和日志，不含密钥和提示词，遇到问题可以发给别人帮忙看。": "See what this computer still needs; most of it can be added here with one click. The diagnostics file holds versions, settings, recent job errors and logs, with no keys and no prompts: send it to someone who can help when something goes wrong.",
@@ -1573,5 +1573,8 @@
 "AI 没有给出译文，再试一次": "The AI gave no translation, try again",
 "没有要翻译的内容": "There is nothing to translate",
 "提示词太长，翻译不了（最多 20000 个字）": "The prompt is too long to translate (at most 20,000 characters)",
-"自定义": "Custom"
+"自定义": "Custom",
+"固定这版": "Keep this one",
+"以后渲染都用这一版，不再重新写": "Use this version for every render from now on",
+"AI 上次渲染时自动写的。再渲染会重新写一版；修改它，或点「固定这版」，以后就用这版。": "Written by the AI for the last render. The next render writes a new one; edit it, or press “Keep this one”, to use this version from now on."
 }

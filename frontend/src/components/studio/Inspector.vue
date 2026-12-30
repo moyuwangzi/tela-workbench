@@ -85,9 +85,20 @@ async function writePrompt(label: (v: string) => void) {
   x.prompt = res.prompt;
   toast(res.problems.length ? t("写好了，格式提示：") + res.problems.map((p) => tr(p)).join(t("；")) : t("写好了，渲染时会用这版"));
 }
+// the box: the shot's own prompt, else the one the AI wrote for the latest render. That one is only shown (the
+// next render writes a new one, so changes to 画面 count) until it is edited or kept with 「固定这版」.
+const emptied = ref(false); // emptied by hand: it does not refill under the cursor
+const written = computed(() => (shot.value && !shot.value.prompt ? s.autoPrompt(shot.value) : ""));
+const promptText = computed(() => shot.value?.prompt || (emptied.value ? "" : written.value));
+function typePrompt(e: Event) {
+  const v = (e.target as HTMLTextAreaElement).value;
+  emptied.value = !v;
+  shot.value!.prompt = v;
+}
+watch(() => s.sel.value, () => { emptied.value = false; });
 async function openPrompt() {
   const x = shot.value!;
-  const text = await editPrompt(x.prompt);
+  const text = await editPrompt(promptText.value);
   if (text !== undefined) x.prompt = text;
 }
 const shotFileIn = ref<HTMLInputElement>();
@@ -238,9 +249,11 @@ const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onCh
             <div class="block-head"><label class="label" style="flex: 1">{{ t("提示词") }}</label>
               <BusyButton class="btn small" :busy-label="t('AI 正在写…')" :run="writePrompt">{{ t("AI 先写出来") }}</BusyButton>
               <button class="btn small" type="button" :title="t('放大编辑，可以翻译成自己的语言来改')" @click="openPrompt">{{ t("编辑") }}</button>
+              <button v-if="written" class="btn small ghost" type="button" :title="t('以后渲染都用这一版，不再重新写')" @click="shot.prompt = written">{{ t("固定这版") }}</button>
               <button v-if="shot.prompt" class="btn small ghost" @click="shot.prompt = ''">{{ t("改回自动") }}</button></div>
-            <textarea v-model="shot.prompt" class="code" rows="8" spellcheck="false"
-              :placeholder="t('留空：渲染时 AI 会根据上面的描述和出场卡片自动写，每次抽卡都会重新写一版。\n想固定提示词，就点「AI 先写出来」再修改。')"></textarea>
+            <textarea :value="promptText" class="code" rows="8" spellcheck="false" :aria-label="t('提示词')" @input="typePrompt" @blur="emptied = false"
+              :placeholder="t('留空：渲染时 AI 会根据画面描述和出场卡片自动写，写好后显示在这里；每次渲染都会重新写一版。\n想先看提示词，就点「AI 先写出来」。')"></textarea>
+            <span v-if="written && promptText" class="hint">{{ t("AI 上次渲染时自动写的。再渲染会重新写一版；修改它，或点「固定这版」，以后就用这版。") }}</span>
           </div>
           <div class="btn-row">
             <BusyButton class="btn go" :busy-label="t('提交中…')" :run="() => renderShots(s, [shot!.id], 1)">{{ t("渲染这一镜") }}</BusyButton>
