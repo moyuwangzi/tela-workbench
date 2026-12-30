@@ -260,7 +260,15 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 	}
 	if len(pics) > 0 || len(voices) > 0 {
 		var images []string
-		for _, c := range pics {
+		for i, c := range pics {
+			if c.Src == "" { // the end of the shot before (library.VoicePicture)
+				if firstFrame != "" {
+					images = append(images, firstFrame)
+				} else {
+					pics[i].Note += notAttached("")
+				}
+				continue
+			}
 			p, err := w.Planner.Refs.Resolve(c.Src)
 			if err != nil {
 				return nil, err

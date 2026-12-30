@@ -1,6 +1,7 @@
 package web
 
 import (
+	"fmt"
 	"image"
 	"image/png"
 	"os"
@@ -161,9 +162,9 @@ func TestVoiceWithKeyframe(t *testing.T) {
 	for _, w := range []struct{ sid, ref, first, err string }{
 		{"s1", pic["ref"].(string), pic["ref"].(string), ""},
 		{"s2", "", "", "或者加一张关键帧"},
-		{"s3", "", "", "在「出场」里勾一张"}, // its opening comes from the shot before
+		{"s3", "", "", ""}, // its opening comes from the shot before: the runner adds it as the reference
 		{"s4", last["ref"].(string), "", ""},
-		{"s5", "", "", "在「出场」里勾一张"},
+		{"s5", "", "", ""},
 	} {
 		body := map[string]any{"shots": []string{w.sid}}
 		if w.err != "" {
@@ -179,10 +180,14 @@ func TestVoiceWithKeyframe(t *testing.T) {
 		}
 		params := out[0]["params"].(map[string]any)
 		in := params["inputs"].(map[string]any)
-		if r := in["refs"].([]any); len(r) != 1 || r[0] != w.ref || len(in["audios"].([]any)) != 1 {
+		refs, end := []any{}, any(nil)
+		if w.ref != "" {
+			refs, end = []any{w.ref}, last["ref"]
+		}
+		if fmt.Sprint(in["refs"]) != fmt.Sprint(refs) || len(in["audios"].([]any)) != 1 {
 			t.Errorf("%s inputs %v", w.sid, in)
 		}
-		if f, _ := params["first_frame_ref"].(string); f != w.first || params["last_frame_ref"] != last["ref"] {
+		if f, _ := params["first_frame_ref"].(string); f != w.first || params["last_frame_ref"] != end {
 			t.Errorf("%s keyframes %v", w.sid, params)
 		}
 	}

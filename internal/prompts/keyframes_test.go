@@ -2,6 +2,7 @@ package prompts
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -93,6 +94,30 @@ func TestKeyframePrompt(t *testing.T) {
 		}
 		if strings.Join(pics, " ") != strings.Join(c.images, " ") {
 			t.Errorf("%s: pictures %v, want %v", c.name, pics, c.images)
+		}
+	}
+
+	// a reference voice in a shot that carries on, with no picture of its own: the end of the shot before is
+	// <Picture 1> as well as the frame it starts from
+	doc.Cards = []model.Card{{ID: "v", Type: "audio", Role: "voice", Name: "Ann", Src: "u:v.wav"}}
+	frame := filepath.Join(roots.Uploads, "first.png")
+	for _, c := range []struct {
+		name, link, frame string
+		images            int
+		note              string
+	}{
+		{"rendering", "chain", frame, 2, "<Picture 1>: card 'end of the previous shot'"},
+		{"extend, rendering", "extend", frame, 2, "<Picture 1>: card 'end of the previous shot'"},
+		{"asked ahead", "chain", "", 0, "belongs to a person in it, not attached here"},
+	} {
+		ref := "subject_definitions: <Subject 1> is the woman in <Picture 1>, speaking with <Audio 1>.\n\ndetailed_description: [Shot 1] She speaks."
+		fake.answers, fake.calls = []string{ref, ref, ref}, nil
+		shot := model.Shot{Seconds: 4, Link: c.link, Cards: []string{"v"}, Text: "she speaks"}
+		if _, err := w.ShotPromptResult(context.Background(), doc, &shot, prev, true, c.frame, c.link == "extend"); err != nil {
+			t.Fatalf("%s: %v", c.name, err)
+		}
+		if sent := fmt.Sprint(fake.calls[0]); !strings.Contains(sent, c.note) || strings.Count(sent, "{u}/first.png") != c.images {
+			t.Errorf("%s: %s", c.name, sent)
 		}
 	}
 }

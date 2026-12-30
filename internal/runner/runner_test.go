@@ -174,7 +174,7 @@ func setup(t *testing.T) *env {
 		r.Serve.Stop()
 		db.Close()
 	})
-	for _, f := range []string{"clip_5s.mp4", "pic_916.png"} {
+	for _, f := range []string{"clip_5s.mp4", "pic_916.png", "voice.wav"} {
 		b, _ := os.ReadFile(filepath.Join(media, f))
 		os.WriteFile(filepath.Join(cfg.Uploads, f), b, 0o644)
 	}
@@ -380,6 +380,49 @@ func TestFilmAndControlSocket(t *testing.T) {
 	}
 	if err := NewClient(filepath.Join(t.TempDir(), "none")).Engine(context.Background(), "start"); err == nil || !strings.Contains(err.Error(), "后台任务进程没有运行") {
 		t.Errorf("no runner: %v", err)
+	}
+}
+
+// A shot with a reference voice and no picture that carries on from the one before sends the last frame of that
+// shot as its reference, besides starting from it.
+func TestVoiceCarriesOn(t *testing.T) {
+	e := setup(t)
+	doc, err := e.r.Director.New("Film")
+	if err != nil {
+		t.Fatal(err)
+	}
+	saved, err := e.r.Director.Save(doc.ID, map[string]any{"shots": []any{map[string]any{"id": "s1"},
+		map[string]any{"id": "s2", "link": "chain"}, map[string]any{"id": "s3", "link": "extend"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sh := range saved.Shots[:2] {
+		if _, err := e.r.Jobs.ImportVideo(filepath.Join(e.cfg.Uploads, "clip_5s.mp4"), "take", "u:clip_5s.mp4", doc.ID, sh.ID); err != nil {
+			t.Fatal(err)
+		}
+	}
+	e.start()
+	for _, c := range []struct{ shot, also string }{{"s2", `"first_frame":"`}, {"s3", `extend=`}} {
+		j := jobs.New("ref", "video", model.Params{"prompt": "she speaks " + c.shot, "aspect": "9:16", "quality": "draft",
+			"seconds": 4.0, "sound": "generate", "inputs": map[string]any{"refs": []any{}, "audios": []any{"u:voice.wav"}}})
+		j.Project, j.Shot, j.Origin = model.OptStr(doc.ID), model.OptStr(c.shot), "director"
+		if _, err := e.r.Jobs.Submit(j); err != nil {
+			t.Fatal(err)
+		}
+		if got := e.wait(j.ID, model.Done, model.Failed); got.Status != model.Done {
+			t.Fatalf("%s: %s", c.shot, got.Error)
+		}
+		sent := ""
+		for _, l := range strings.Split(e.requests(), "\n") {
+			if strings.Contains(l, "she speaks "+c.shot) {
+				sent = l
+			}
+		}
+		_, refs, _ := strings.Cut(sent, `"refs":[`)
+		refs, _, _ = strings.Cut(refs, "]")
+		if !strings.Contains(refs, j.ID+"_first.png") || !strings.Contains(refs, "voice.wav") || !strings.Contains(sent, c.also) {
+			t.Errorf("%s sent %s", c.shot, sent)
+		}
 	}
 }
 

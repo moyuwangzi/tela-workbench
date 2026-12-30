@@ -643,13 +643,11 @@ func (s *Server) projectRender(r *http.Request) (any, error) {
 		chained := idx > 0 && (shot.Link == "chain" || shot.Link == "extend")
 		if len(voices) > 0 && len(pics) == 0 {
 			pic, ok := library.VoicePicture(shot, chained, idx > 0 && shot.Link == "extend")
-			switch {
-			case ok:
-				pics = append(pics, pic)
-			case chained:
-				return nil, apperr.User("「%s」用了参考声音，还需要一张图：在「出场」里勾一张", name)
-			default:
+			if !ok {
 				return nil, apperr.User("「%s」用了参考声音，还需要一张图：在「出场」里勾一张，或者加一张关键帧", name)
+			}
+			if pic.Src != "" { // else the end of the shot before: the runner adds it (prepareShot)
+				pics = append(pics, pic)
 			}
 		}
 		first, last, mids := shot.Keyframes(chained, idx > 0 && shot.Link == "extend")

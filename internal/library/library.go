@@ -306,8 +306,10 @@ type Material struct {
 
 // VoicePicture is the picture that goes with a shot's reference voices when none is ticked under 出场: one of its
 // keyframes (the opening, else one in between, else the closing one), sent as a reference too, so the voice has a
-// person to belong to. The render and the prompt both ask here, which keeps the picture numbers the same.
-func VoicePicture(shot *model.Shot, chained, extend bool) (Material, bool) {
+// person to belong to. A shot that carries on from the one before and has none of its own uses the last frame of
+// that shot; it only exists once the job runs, so Src is empty then and the runner fills it in. The render and the
+// prompt both ask here, which keeps the picture numbers the same. ok is false when the shot has no picture at all.
+func VoicePicture(shot *model.Shot, chained, extend bool) (pic Material, ok bool) {
 	first, last, mids := shot.Keyframes(chained, extend)
 	src := first
 	if src == "" && len(mids) > 0 {
@@ -316,8 +318,12 @@ func VoicePicture(shot *model.Shot, chained, extend bool) (Material, bool) {
 	if src == "" {
 		src = last
 	}
+	if src == "" {
+		return Material{Type: "image", Name: "end of the previous shot",
+			Note: "shows who is there and where as this shot begins; the reference voice belongs to a person in it"}, chained
+	}
 	return Material{Type: "image", Src: src, Name: "keyframe of this shot",
-		Note: "shows who appears and where; the reference voice belongs to a person in it"}, src != ""
+		Note: "shows who appears and where; the reference voice belongs to a person in it"}, true
 }
 
 // ResolveRefs turns a shot's ticked entries into card-like materials, in tick order.

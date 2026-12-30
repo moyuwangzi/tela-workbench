@@ -71,6 +71,11 @@ func (r *Runner) prepareShot(ctx context.Context, j *model.Job) error {
 		if err := r.Media.LastFrame(src, frame); err != nil {
 			return err
 		}
+		// a reference voice without a picture (library.VoicePicture): the frame goes as the reference too
+		if in := p.Inputs(); j.Recipe == "ref" && len(in["refs"]) == 0 && len(in["audios"]) > 0 {
+			in["refs"] = []string{"d:" + filepath.Base(frame)}
+			p.SetInputs(in)
+		}
 		switch {
 		case extend: // lock the end of the previous take; the new take keeps only what comes after it
 			tail := filepath.Join(r.Cfg.Derived, j.ID+"_tail.mp4")

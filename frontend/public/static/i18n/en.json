@@ -168,7 +168,6 @@
 "「AI 改首帧」是整张重画，背景细节可能和原视频不完全一样，成片会跟着首帧走；要求背景一点不变时，用修图软件只改那一块再上传。": "“Edit first frame with AI” repaints the whole frame, so background details may drift from the video and the result follows the frame. If the background must not change at all, edit just that area in a photo editor and upload it.",
 "「{0}」不支持超清": "“{0}” can't do Ultra",
 "「{0}」不是模型文件，只接受 .safetensors 和 .pth": "“{0}” isn't a model file: only .safetensors and .pth are accepted",
-"「{0}」用了参考声音，还需要一张图：在「出场」里勾一张": "“{0}” uses a reference voice, so it also needs a picture: tick one under Cast",
 "「{0}」用了参考声音，还需要一张图：在「出场」里勾一张，或者加一张关键帧": "“{0}” uses a reference voice, so it also needs a picture: tick one under Cast, or add a keyframe",
 "「{0}」的结果不能二采，可以用模型放大": "Results of “{0}” can't be refined, but they can be upscaled",
 "「{0}」选了 {1} 张图，一个镜头最多 {2} 张：在出场里点开演员、场景或道具，少勾几张": "“{0}” uses {1} pictures but a shot takes at most {2}. Open the actors, scenes or props under “In this shot” and tick fewer.",
