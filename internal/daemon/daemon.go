@@ -108,6 +108,11 @@ func (p *Proc) Start(args ...string) (pid int, already bool, err error) {
 	if err := os.WriteFile(p.PidFile(), []byte(strconv.Itoa(pid)), 0o644); err != nil {
 		return pid, false, err
 	}
+	// for a moment after the start the system still shows no command line for it (or this program's), and PID
+	// would call it dead: wait until it is recognised, or gone
+	for i := 0; i < 100 && osutil.Alive(pid) && p.PID() == 0; i++ {
+		time.Sleep(10 * time.Millisecond)
+	}
 	return pid, false, nil
 }
 
