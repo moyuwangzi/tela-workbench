@@ -304,6 +304,22 @@ type Material struct {
 	Entry string `json:"entry,omitempty"`
 }
 
+// VoicePicture is the picture that goes with a shot's reference voices when none is ticked under 出场: one of its
+// keyframes (the opening, else one in between, else the closing one), sent as a reference too, so the voice has a
+// person to belong to. The render and the prompt both ask here, which keeps the picture numbers the same.
+func VoicePicture(shot *model.Shot, chained, extend bool) (Material, bool) {
+	first, last, mids := shot.Keyframes(chained, extend)
+	src := first
+	if src == "" && len(mids) > 0 {
+		src = mids[0].Src
+	}
+	if src == "" {
+		src = last
+	}
+	return Material{Type: "image", Src: src, Name: "keyframe of this shot",
+		Note: "shows who appears and where; the reference voice belongs to a person in it"}, src != ""
+}
+
 // ResolveRefs turns a shot's ticked entries into card-like materials, in tick order.
 func ResolveRefs(lib store.Library, picks []model.ShotRef) []Material {
 	type hit struct {

@@ -15,6 +15,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/apperr"
 	"github.com/moyuwangzi/tela-workbench/internal/director"
 	"github.com/moyuwangzi/tela-workbench/internal/jobs"
+	"github.com/moyuwangzi/tela-workbench/internal/library"
 	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
@@ -639,10 +640,18 @@ func (s *Server) projectRender(r *http.Request) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		if len(voices) > 0 && len(pics) == 0 {
-			return nil, apperr.User("「%s」用了参考声音，还需要至少一张参考图", name)
-		}
 		chained := idx > 0 && (shot.Link == "chain" || shot.Link == "extend")
+		if len(voices) > 0 && len(pics) == 0 {
+			pic, ok := library.VoicePicture(shot, chained, idx > 0 && shot.Link == "extend")
+			switch {
+			case ok:
+				pics = append(pics, pic)
+			case chained:
+				return nil, apperr.User("「%s」用了参考声音，还需要一张图：在「出场」里勾一张", name)
+			default:
+				return nil, apperr.User("「%s」用了参考声音，还需要一张图：在「出场」里勾一张，或者加一张关键帧", name)
+			}
+		}
 		first, last, mids := shot.Keyframes(chained, idx > 0 && shot.Link == "extend")
 		if len(mids) > 0 && len(pics)+len(mids) > director.MaxPics {
 			return nil, apperr.User("「%s」的参考图和中间关键帧加起来最多 %d 张", name, director.MaxPics)

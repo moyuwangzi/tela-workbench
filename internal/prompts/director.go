@@ -178,6 +178,11 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 			voices = append(voices, c)
 		}
 	}
+	if len(voices) > 0 && len(pics) == 0 {
+		if pic, ok := library.VoicePicture(shot, chained, extend); ok {
+			pics = append(pics, pic)
+		}
+	}
 	secs := shot.Seconds
 	if secs == 0 {
 		secs = 4

@@ -136,3 +136,54 @@ func TestShotKeyframes(t *testing.T) {
 		t.Errorf("delete unused %v", rmv)
 	}
 }
+
+// A reference voice needs a picture: ticked under 出场, or a keyframe of the shot, which then goes as a reference too.
+func TestVoiceWithKeyframe(t *testing.T) {
+	c := newTestServer(t)
+	var pic, last, voice, actor, p map[string]any
+	c.upload(testMedia("pic_916.png"), "a.png", nil, &pic)
+	c.upload(testMedia("pic_169.jpg"), "b.jpg", nil, &last)
+	c.upload(testMedia("voice.wav"), "v.wav", nil, &voice)
+	c.do("POST", "/api/library/actor", map[string]any{"name": "小雨", "items": []map[string]any{{"src": voice["ref"]}}}, &actor)
+	c.do("POST", "/api/projects", map[string]string{"title": "Film"}, &p)
+	shot := func(id, link string, keys ...any) map[string]any {
+		return map[string]any{"id": id, "link": link, "seconds": 4, "keys": keys,
+			"refs": []any{map[string]any{"id": actor["id"], "items": []any{actor["items"].([]any)[0].(map[string]any)["id"]}}}}
+	}
+	first := map[string]any{"src": pic["ref"], "pos": "first"}
+	end := map[string]any{"src": last["ref"], "pos": "last"}
+	p["cast"] = map[string]any{"actor": []any{actor["id"]}}
+	p["shots"] = []any{shot("s1", "cut", first, end), shot("s2", "cut"), shot("s3", "chain", first), shot("s4", "chain", first, end), shot("s5", "extend", first)}
+	pid := p["id"].(string)
+	if code := c.do("PUT", "/api/projects/"+pid, p, nil); code != 200 {
+		t.Fatal(code)
+	}
+	for _, w := range []struct{ sid, ref, first, err string }{
+		{"s1", pic["ref"].(string), pic["ref"].(string), ""},
+		{"s2", "", "", "或者加一张关键帧"},
+		{"s3", "", "", "在「出场」里勾一张"}, // its opening comes from the shot before
+		{"s4", last["ref"].(string), "", ""},
+		{"s5", "", "", "在「出场」里勾一张"},
+	} {
+		body := map[string]any{"shots": []string{w.sid}}
+		if w.err != "" {
+			var e map[string]any
+			if code := c.do("POST", "/api/projects/"+pid+"/render", body, &e); code != 400 || !strings.Contains(e["detail"].(string), w.err) {
+				t.Errorf("%s: %d %v", w.sid, code, e)
+			}
+			continue
+		}
+		var out []map[string]any
+		if code := c.do("POST", "/api/projects/"+pid+"/render", body, &out); code != 200 || out[0]["recipe"] != "ref" {
+			t.Fatalf("%s: %d %v", w.sid, code, out)
+		}
+		params := out[0]["params"].(map[string]any)
+		in := params["inputs"].(map[string]any)
+		if r := in["refs"].([]any); len(r) != 1 || r[0] != w.ref || len(in["audios"].([]any)) != 1 {
+			t.Errorf("%s inputs %v", w.sid, in)
+		}
+		if f, _ := params["first_frame_ref"].(string); f != w.first || params["last_frame_ref"] != last["ref"] {
+			t.Errorf("%s keyframes %v", w.sid, params)
+		}
+	}
+}
