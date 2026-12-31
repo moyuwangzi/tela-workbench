@@ -23,10 +23,11 @@ var sketchBoard string
 
 // Board is how to turn a rough storyboard drawing into one video of several shots (the 分镜草稿 recipe): not a look,
 // so it is not in All. Read is for reading the drawing, Write for writing the prompt.
-var Board = loadBoard()
+var Board = loadBoard(sketchBoard)
 
-func loadBoard() (b struct{ Read, Write string }) {
-	_, text, ok := strings.Cut(sketchBoard, "\n## read\n")
+func loadBoard(file string) (b struct{ Read, Write string }) {
+	// a checkout on Windows has \r\n line ends
+	_, text, ok := strings.Cut(strings.ReplaceAll(file, "\r\n", "\n"), "\n## read\n")
 	if b.Read, b.Write, _ = strings.Cut(text, "\n## write\n"); !ok || b.Write == "" {
 		panic("craft/sketch-board.md: sections missing")
 	}

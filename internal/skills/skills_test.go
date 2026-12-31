@@ -49,3 +49,11 @@ func TestParse(t *testing.T) {
 		t.Errorf("%+v %v", s, err)
 	}
 }
+
+// A checkout on Windows has \r\n line ends in the embedded files.
+func TestWindowsLineEnds(t *testing.T) {
+	lf := strings.ReplaceAll(sketchBoard, "\r\n", "\n")
+	if got := loadBoard(strings.ReplaceAll(lf, "\n", "\r\n")); got != loadBoard(lf) || got.Read == "" {
+		t.Errorf("read %d, write %d characters", len(got.Read), len(got.Write))
+	}
+}
