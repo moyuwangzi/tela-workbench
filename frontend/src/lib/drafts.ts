@@ -1,9 +1,10 @@
 // The create page keeps one draft per recipe in this browser. Its materials point at uploads by ref.
+import type { Adv } from "./advanced";
 import type { Media } from "./types";
 
 export const DRAFT_KEY = "tela.create.v1";
 
-export interface Draft {
+export interface Draft extends Adv {
   recipe: string;
   inputs: Record<string, Media[]>;
   idea: string;
@@ -23,9 +24,6 @@ export interface Draft {
   upscale: number;
   control_mode?: string;
   control_strength?: string;
-  guidance?: boolean;
-  slg?: boolean;
-  dials?: { name: string; strength: number }[];
   pinJob?: string | null;
   // 改图 / 局部重绘: 改动幅度 (1 = free), the painted mask, 细节放大重画
   strength?: number;

@@ -1,4 +1,5 @@
 // The shapes the API answers with (only the fields the page reads).
+import type { Adv } from "./advanced";
 
 export type JobStatus = "queued" | "running" | "done" | "failed" | "cancelled";
 export type MediaKind = "image" | "video" | "audio";
@@ -177,6 +178,7 @@ export interface Shot {
   prompt: string;
   chosen: string | null;
   keys?: ShotKey[];
+  adv?: Adv; // 高级设置; nothing = the defaults
 }
 
 /** a keyframe of a shot: its first frame, its last frame, or a frame `at` seconds in */

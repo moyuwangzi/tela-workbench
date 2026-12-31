@@ -12,6 +12,7 @@ import (
 	"image/jpeg"
 	_ "image/png" // pictures the AI is shown
 	"io"
+	"maps"
 	"net"
 	"net/http"
 	"net/url"
@@ -53,6 +54,8 @@ type Client struct {
 	Cfg      *config.Config
 	Settings settings.Store
 	HTTP     *http.Client
+
+	efforts effortMemo // what each model can do about its thinking effort (effort.go)
 }
 
 func (c *Client) http() *http.Client {
@@ -261,26 +264,27 @@ func (c *Client) Chat(ctx context.Context, system string, parts []Part, temperat
 	if model != "" {
 		body["model"] = model
 	}
-	b, _ := json.Marshal(body)
-	req, err := http.NewRequestWithContext(ctx, "POST", base+"/chat/completions", bytes.NewReader(b))
-	if err != nil {
-		return "", Error("LLM 地址无效：%v", err)
-	}
-	req.Header.Set("Content-Type", "application/json")
-	if key != "" {
-		req.Header.Set("Authorization", "Bearer "+key)
-	}
-	resp, err := c.http().Do(req)
-	if err != nil {
-		if ctx.Err() != nil {
-			return "", context.Cause(ctx)
+	extra, level := map[string]any(nil), ""
+	if want := effortFrom(ctx); want != "" {
+		e := c.effortFor(ctx, base, key, model)
+		if level = Nearest(e.Levels, want); level != "" {
+			extra = e.fields(level)
 		}
-		return "", Error("连不上 %s：%s", base, netReason(err))
 	}
-	defer resp.Body.Close()
-	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
-	if resp.StatusCode < 200 || resp.StatusCode > 299 {
-		return "", Error("LLM HTTP %d: %s", resp.StatusCode, trunc(string(raw), 500))
+	status, raw, err := c.post(ctx, base, key, body, extra)
+	if err == nil && (status == 400 || status == 422) && len(extra) > 0 {
+		// the API may not take this level after all: ask once more without it, and remember if that was it
+		s2, raw2, err2 := c.post(ctx, base, key, body, nil)
+		if err2 == nil && s2 >= 200 && s2 <= 299 {
+			c.refuseEffort(base, model, level)
+		}
+		status, raw, err = s2, raw2, err2
+	}
+	if err != nil {
+		return "", err
+	}
+	if status < 200 || status > 299 {
+		return "", Error("LLM HTTP %d: %s", status, trunc(string(raw), 500))
 	}
 	var out struct {
 		Choices []struct {
@@ -299,9 +303,34 @@ func (c *Client) Chat(ctx context.Context, system string, parts []Part, temperat
 	}
 	text = strings.TrimSpace(thinkRE.ReplaceAllString(text, ""))
 	if text == "" && out.Choices[0].FinishReason == "length" {
-		return "", Error("AI 的思考过程用完了输出长度上限，正文没写出来：在设置里把「最大输出长度」调大")
+		return "", Error("AI 的思考过程用完了输出长度上限，正文没写出来：把「AI 思考强度」调低，或在设置里把「最大输出长度」调大")
 	}
 	return text, nil
+}
+
+// post sends one chat request (extra: fields put on top of body) and returns the status and the answer.
+func (c *Client) post(ctx context.Context, base, key string, body, extra map[string]any) (int, []byte, error) {
+	all := maps.Clone(body)
+	maps.Copy(all, extra)
+	b, _ := json.Marshal(all)
+	req, err := http.NewRequestWithContext(ctx, "POST", base+"/chat/completions", bytes.NewReader(b))
+	if err != nil {
+		return 0, nil, Error("LLM 地址无效：%v", err)
+	}
+	req.Header.Set("Content-Type", "application/json")
+	if key != "" {
+		req.Header.Set("Authorization", "Bearer "+key)
+	}
+	resp, err := c.http().Do(req)
+	if err != nil {
+		if ctx.Err() != nil {
+			return 0, nil, context.Cause(ctx)
+		}
+		return 0, nil, Error("连不上 %s：%s", base, netReason(err))
+	}
+	defer resp.Body.Close()
+	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 16<<20))
+	return resp.StatusCode, raw, nil
 }
 
 // Status checks whether the provider answers (asked only when someone looks: every check is a request).

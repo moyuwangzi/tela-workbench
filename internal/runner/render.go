@@ -17,6 +17,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/apperr"
 	"github.com/moyuwangzi/tela-workbench/internal/config"
 	"github.com/moyuwangzi/tela-workbench/internal/engine"
+	"github.com/moyuwangzi/tela-workbench/internal/llm"
 	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
@@ -51,7 +52,7 @@ func (r *Runner) render(ctx context.Context, j *model.Job) error {
 		return r.upscale(ctx, j)
 	}
 	if prep := r.prepare(j.Origin); prep != nil {
-		if err := prep(ctx, j); err != nil { // director: write the prompt / pick the previous shot's last frame
+		if err := prep(llm.WithEffort(ctx, j.Params.Str("effort")), j); err != nil { // director: write the prompt / pick the previous shot's last frame
 			return err
 		}
 	}

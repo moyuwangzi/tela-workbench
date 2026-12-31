@@ -3,6 +3,7 @@
 // prompt, render. One draft per recipe is kept in this browser.
 import { computed, onBeforeUnmount, reactive, ref, watch, watchEffect } from "vue";
 import { useRoute, useRouter } from "vue-router";
+import AdvancedSettings from "../components/AdvancedSettings.vue";
 import BusyButton from "../components/BusyButton.vue";
 import ScaleRow from "../components/ScaleRow.vue";
 import Seg from "../components/Seg.vue";
@@ -11,6 +12,7 @@ import EmptySlot from "../components/create/EmptySlot.vue";
 import SlotCard from "../components/create/SlotCard.vue";
 import GuideDialog from "../dialogs/GuideDialog.vue";
 import { editPrompt, paintMask, pickExisting } from "../dialogs/open";
+import { tuningBody } from "../lib/advanced";
 import { api, errText, runTask, upload } from "../lib/api";
 import { type CreateKind, createPath, kindOf, rememberKind } from "../lib/createKind";
 import { openDialog } from "../lib/dialogs";
@@ -149,7 +151,7 @@ async function writePrompt(label: (s: string) => void) {
   const inpaint = r.id === "inpaint"; // the AI sees where the picture changes, and writes for that part alone close up
   const body = { recipe: r.id, idea: s.idea, inputs: refsOf(s.inputs), seconds: s.seconds, sound: s.sound,
     video_start: +s.video_start || 0, aspect: r.aspect_lock ? "auto" : s.aspect,
-    mask_ref: inpaint ? s.mask?.ref || "" : "", facefix: inpaint && !!s.facefix };
+    mask_ref: inpaint ? s.mask?.ref || "" : "", facefix: inpaint && !!s.facefix, effort: s.effort || "" };
   const res = await runTask<{ prompt: string; problems: string[]; aspect?: string }>(api("api/prompt", { body }),
     (secs) => label(t("AI 正在写… {v} 秒", { v: Math.round(secs) })));
   s.prompt = res.prompt;
@@ -243,19 +245,6 @@ watchEffect(() => {
   }
 });
 
-const dialOn = (name: string) => (st.value.dials || []).find((d) => d.name === name);
-const dialStrength = reactive<Record<string, number>>({});
-function toggleDial(name: string, on: boolean) {
-  const s = st.value;
-  s.dials = (s.dials || []).filter((d) => d.name !== name);
-  if (on) s.dials.push({ name, strength: dialStrength[name] ?? dialOn(name)?.strength ?? 1 });
-}
-function setDial(name: string, v: number) {
-  dialStrength[name] = v;
-  const d = dialOn(name);
-  if (d) d.strength = v || 0;
-}
-
 // ------------------------------------------------------------ go
 const missing = computed(() => current.value.slots.filter((s) => (st.value.inputs[s.key] || []).length < s.min).map((s) => s.label));
 const why = computed(() => (missing.value.length ? t("还差：{v}", { v: missing.value.join(t("、")) })
@@ -280,6 +269,7 @@ async function generate() {
     guidance: !!s.guidance, slg: !!s.slg, dials: s.dials || [],
     edit_strength: editing.value ? s.strength ?? 1 : null, mask_ref: r.id === "inpaint" ? s.mask?.ref || "" : "",
     facefix: r.id === "inpaint" && !!s.facefix,
+    ...tuningBody(s),
     seed: s.seed === "" ? -1 : +s.seed, steps: s.steps === "" ? null : +s.steps, cfg: s.cfg === "" ? null : +s.cfg };
   await api("api/jobs", { body });
   toast(s.count > 1 ? t("已加入队列：{count} 条", { count: s.count }) : t("已加入队列"));
@@ -295,7 +285,9 @@ async function reuse(job: Partial<Job> & { recipe: string }) {
     quality: p.quality || "standard", seconds: p.seconds || 5, sound: p.sound || "generate",
     seed: job.tela_request && job.tela_request.seed >= 0 ? job.tela_request.seed : "",
     steps: p.steps ?? "", cfg: p.cfg ?? "", negative: p.negative || "", video_start: p.video_start || 0,
-    strength: p.edit_strength ?? 1, facefix: !!p.facefix };
+    strength: p.edit_strength ?? 1, facefix: !!p.facefix,
+    guidance: !!p.guidance, slg: !!p.slg, dials: p.dials || [], sampler: p.sampler || "", shift: p.shift ?? "", spark: p.spark || "",
+    spark_keep: p.spark_keep ?? "", ref_cache: p.ref_cache || "", effort: p.effort || "" };
   try {
     for (const [k, refs] of Object.entries((p.inputs || {}) as Record<string, string[]>)) {
       next.inputs[k] = await Promise.all(refs.map((ref) => api<Media>(`api/media?ref=${encodeURIComponent(ref)}`)));
@@ -468,35 +460,10 @@ jobs.refresh();
               <div v-if="fin === 'both'" class="hint">{{ t("二采后的尺寸再乘这个倍数；超过 4K 时自动改成不超过 4K 的最大倍数") }}</div></div>
           </div>
         </div>
-        <details class="adv">
-          <summary>{{ t("高级设置") }}</summary>
-          <div class="adv-grid">
-            <div class="field"><label>{{ t("种子") }}</label><input v-model="st.seed" type="number" :placeholder="t('留空 = 随机')" /></div>
-            <div class="field"><label>{{ t("步数") }}</label><input v-model="st.steps" type="number" :placeholder="t('留空 = 设置里的步数')" /></div>
-            <div v-if="current.family !== 'ideogram'" class="field"><label>CFG</label><input v-model="st.cfg" type="number" :placeholder="t('默认 1.0')" /></div>
-            <div v-if="current.guide_video || current.whole_video" class="field"><label>{{ t("{v}起点（秒）", { v: videoSlotLabel }) }}</label>
-              <input v-model="st.video_start" type="number" placeholder="0" /></div>
-            <p v-if="current.family === 'ideogram'" class="hint" style="grid-column: 1 / -1; margin: 0">{{ t("Ideogram 4.6 不用 CFG，也没有负面提示词：在提示词里只写想要的内容。") }}</p>
-            <div v-else class="field" style="grid-column: 1 / -1"><label>{{ t("不想要的内容（负面提示词，可选）") }}</label><input v-model="st.negative" /></div>
-            <div v-if="isVideo && !current.remake" class="field" style="grid-column: 1 / -1">
-              <label>{{ t("引导增强（只在 CFG 大于 1 时生效，适合不带加速 LoRA 的原生模型）") }}</label>
-              <div class="checks">
-                <label class="check" :title="t('减少 CFG 调高后的过饱和、发灰和崩坏（zero-star + tcfg）')"><input v-model="st.guidance" type="checkbox" />{{ t("稳住画面") }}</label>
-                <label v-if="!current.control" class="check" :title="t('跳过几层再对比一次，人体和物体结构更稳（SLG）')"><input v-model="st.slg" type="checkbox" />{{ t("结构更稳") }}</label>
-              </div>
-            </div>
-            <div v-if="spec.dials && spec.dials.length" class="field" style="grid-column: 1 / -1">
-              <label>{{ t("旋钮（dials/ 里的方向向量，勾上就用，数字是力度）") }}</label>
-              <div class="checks">
-                <label v-for="name in spec.dials" :key="name" class="check">
-                  <input type="checkbox" :checked="!!dialOn(name)" @change="(e) => toggleDial(name, (e.target as HTMLInputElement).checked)" />{{ name }}
-                  <input class="dial-strength" type="number" step="0.1" min="-3" max="3" :value="dialOn(name)?.strength ?? dialStrength[name] ?? 1"
-                    :aria-label="t('{name} 的力度', { name })" @input="(e) => setDial(name, +(e.target as HTMLInputElement).value)" />
-                </label>
-              </div>
-            </div>
-          </div>
-        </details>
+        <AdvancedSettings :adv="st" :recipe="current.id" :dials="spec.dials" @patch="(p) => Object.assign(st, p)">
+          <div v-if="current.guide_video || current.whole_video" class="field"><label>{{ t("{v}起点（秒）", { v: videoSlotLabel }) }}</label>
+            <input v-model="st.video_start" type="number" placeholder="0" /></div>
+        </AdvancedSettings>
       </div>
 
       <div class="go-row">

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/moyuwangzi/tela-workbench/internal/engine"
+	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 )
 
@@ -12,6 +13,8 @@ type Speed struct {
 	Tela     string // the running tela's version; "" (unknown) uses nothing new
 	LiteCa   bool
 	Spectral string // off, on, speed
+	Spark    bool   // sparse attention on every video
+	RefCache bool   // reference pictures worked out once
 }
 
 // samplers LiteCa extrapolates (deterministic, single stage) and the ones Spectral Tracing supports.
@@ -39,6 +42,7 @@ func (pl Planner) speedOptions(r *Recipe, plan *Plan, p model.Params, body map[s
 	if sp.LiteCa && engine.TelaAtLeast(sp.Tela, engine.TelaLiteCa) && steps >= 10 && litecaSamplers[sampler] && !r.Control {
 		opts = append(opts, "step-cache=liteca")
 	}
+	opts = pl.refCache(sp, r, p, body, opts)
 	opts = carryNoise(sp.Tela, opts)
 	want := map[string]string{"on": engine.TelaSpectral, "speed": engine.TelaSpectralSpeed}[sp.Spectral]
 	if want == "" || !engine.TelaAtLeast(sp.Tela, want) || !spectralSamplers[sampler] {
@@ -58,6 +62,47 @@ func (pl Planner) speedOptions(r *Recipe, plan *Plan, p model.Params, body map[s
 		}
 	}
 	return append(opts, "spectral="+sp.Spectral)
+}
+
+// sparkOptions is tela's sparse attention: Viggle's preset and big stills always use it, a video when the job
+// or 「设置 › 加速」 asks for it.
+func (pl Planner) sparkOptions(r *Recipe, plan *Plan, p model.Params, ideo bool) []string {
+	if ideo {
+		if r.Remake != "" {
+			return []string{"spark=on"}
+		}
+		return nil
+	}
+	want := p.Str("spark")
+	if want == "" {
+		on := r.Remake != "" || float64(plan.Width*plan.Height) >= 8e6
+		if !on && r.Kind == "video" && pl.Speed != nil {
+			on = pl.Speed().Spark
+		}
+		if on {
+			want = "on"
+		}
+	}
+	if want != "on" {
+		return nil // dense is what tela serve does by itself
+	}
+	opts := []string{"spark=on"}
+	if keep := p.Num("spark_keep", 0); keep > 0 {
+		opts = append(opts, "spark-topk="+media.G(keep))
+	}
+	return opts
+}
+
+// refCache reuses the reference pictures' keys and values between steps. Not tela's "auto": that waits for them
+// to be 35 % of the tokens, which three pictures on a 4.5 s video are not (dna: 8 % faster there). tela
+// refuses it with a ControlNet.
+func (pl Planner) refCache(sp Speed, r *Recipe, p model.Params, body map[string]any, opts []string) []string {
+	want := p.Str("ref_cache")
+	if want == "off" || (want == "" && !sp.RefCache) || r.Control || body["refs"] == nil ||
+		!engine.TelaAtLeast(sp.Tela, engine.TelaRefCache) {
+		return opts
+	}
+	return append(opts, "ref-cache=dna")
 }
 
 // CarryNoise is how much noise a 续拍 puts on the frames it carries over from the clip (prefix-noise-aug,

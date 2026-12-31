@@ -37,7 +37,7 @@ func (r *Runner) telaVersion() string {
 // speed is what the request builder may use: the running engine's version and 「设置 › 加速」.
 func (r *Runner) speed() recipes.Speed {
 	s := r.Settings.Speed()
-	return recipes.Speed{Tela: r.telaVersion(), LiteCa: s.LiteCa, Spectral: s.Spectral}
+	return recipes.Speed{Tela: r.telaVersion(), LiteCa: s.LiteCa, Spectral: s.Spectral, Spark: s.Spark, RefCache: s.RefCache}
 }
 
 // bareLoras: every LoRA of the pair is at the top of a loras folder, as tela takes one in a request (no

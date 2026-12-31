@@ -2,17 +2,20 @@
 // The selected shot: title, length, what happens, dialogue, who / what appears (出场), how it follows the
 // shot before, its prompt, render / import, and its takes.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from "vue";
+import AdvancedSettings from "../AdvancedSettings.vue";
 import BusyButton from "../BusyButton.vue";
 import TakeList from "../TakeList.vue";
 import { LINK_NAME, MAX_AUDIOS, MAX_PICS, ROLE, useStudio } from "../../composables/studio";
 import { chooseItems } from "../../dialogs/entries";
 import { editPrompt, pickExisting } from "../../dialogs/open";
+import { compact, type Adv } from "../../lib/advanced";
 import { api, errText, runTask, upload } from "../../lib/api";
 import { framesFor, srcUrl, timecode, two } from "../../lib/format";
 import { t, tr } from "../../lib/i18n";
 import { KIND, LIB_KINDS } from "../../lib/kinds";
 import { items, menu, popMenu } from "../../lib/popmenu";
 import { toast } from "../../lib/toast";
+import { useJobs } from "../../stores/jobs";
 import type { Entry, Job, LibKind, Media, Shot } from "../../lib/types";
 import { renderShots } from "./actions";
 import Glyph from "../Glyph.vue";
@@ -75,6 +78,23 @@ function tile(x: Shot, e: Entry) {
   return { on: !!r, cover, more };
 }
 function toggleCard(x: Shot, id: string) { x.cards = x.cards.includes(id) ? x.cards.filter((y) => y !== id) : [...x.cards, id]; }
+
+// ---------------------------------------------------------------- 高级设置: kept with the shot, only what is set
+const dials = ref<string[]>([]);
+useJobs().recipes().then((r) => { dials.value = r.dials || []; }).catch(() => {});
+// what the shot will be rendered as (the server decides the same way), for the defaults shown
+const recipe = computed(() => {
+  const x = shot.value;
+  if (!x || usage.value.pics || usage.value.snds || midKeys.value) return "ref";
+  if (x.link === "chain" || (x.link === "cut" && (x.keys || []).some((k) => k.pos === "first"))) return "i2v";
+  return "t2v";
+});
+function patchAdv(p: Adv) { if (shot.value) shot.value.adv = compact({ ...shot.value.adv, ...p }); }
+function advToAll() {
+  const { seed: _own, ...rest } = shot.value!.adv || {};
+  for (const x of doc.shots) if (x.id !== shot.value!.id) x.adv = compact(JSON.parse(JSON.stringify({ ...rest, seed: x.adv?.seed })));
+  toast(t("已用到全部 {n} 个镜头（种子各用各的）", { n: doc.shots.length }));
+}
 
 // ---------------------------------------------------------------- prompt, render, import
 async function writePrompt(label: (v: string) => void) {
@@ -256,6 +276,9 @@ const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onCh
               :placeholder="t('留空：渲染时 AI 会根据画面描述和出场卡片自动写，写好后显示在这里；每次渲染都会重新写一版。\n想先看提示词，就点「AI 先写出来」。')"></textarea>
             <span v-if="written && promptText" class="hint">{{ t("AI 上次渲染时自动写的。再渲染会重新写一版；修改它，或点「固定这版」，以后就用这版。") }}</span>
           </div>
+          <AdvancedSettings :adv="shot.adv || {}" :recipe="recipe" :dials="dials" @patch="patchAdv">
+            <template #actions><button v-if="doc.shots.length > 1" class="btn small" type="button" :title="t('其他镜头的高级设置会改成和这一镜一样')" @click="advToAll">{{ t("用到所有镜头") }}</button></template>
+          </AdvancedSettings>
           <div class="btn-row">
             <BusyButton class="btn go" :busy-label="t('提交中…')" :run="() => renderShots(s, [shot!.id], 1)">{{ t("渲染这一镜") }}</BusyButton>
             <BusyButton class="btn" :busy-label="t('提交中…')" :run="() => renderShots(s, [shot!.id], 2)">{{ t("再抽 2 条") }}</BusyButton>

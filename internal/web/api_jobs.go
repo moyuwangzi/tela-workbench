@@ -73,6 +73,7 @@ type jobReq struct {
 	EditStrength *float64 `json:"edit_strength"`
 	MaskRef      string   `json:"mask_ref"`
 	Facefix      bool     `json:"facefix"`
+	model.Tuning
 }
 
 // check fills defaults and applies the field rules the page has always been held to.
@@ -140,6 +141,9 @@ func (q *jobReq) check() error {
 	}
 	if q.EditStrength != nil && (*q.EditStrength < 0.2 || *q.EditStrength > 1) {
 		return invalid("edit_strength 要在 0.2 到 1 之间")
+	}
+	if why := q.Tuning.Problem(); why != "" {
+		return invalid("%s", why)
 	}
 	if q.ControlMode, err = oneOf(q.ControlMode, "canny", "canny", "raw"); err != nil {
 		return err
@@ -709,6 +713,14 @@ func (s *Server) projectRender(r *http.Request) (any, error) {
 				"seed": -1.0, "title": doc.Title + " · " + name}
 			for k, v := range extra {
 				params[k] = v
+			}
+			if shot.Adv != nil {
+				for k, v := range toParams(shot.Adv) {
+					params[k] = v
+				}
+				if shot.Adv.Seed != nil { // several takes of one seed would be the same video
+					params["seed"] = float64(*shot.Adv.Seed + int64(i))
+				}
 			}
 			todo = append(todo, planned{recipe, params, sid})
 		}

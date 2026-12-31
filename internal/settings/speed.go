@@ -10,10 +10,16 @@ type Speed struct {
 	LiteCa bool `json:"liteca"`
 	// Spectral: coarse-to-fine sampling (--spectral, tela 0.5.23; speed 0.5.24): off, on or speed.
 	Spectral string `json:"spectral"`
+	// Spark: tela's sparse attention on every video (--spark on). Big stills and Viggle Remake use it anyway.
+	// On unless turned off: at 1344x768, 8 steps, whole renders were 1.15x (3 s), 1.3x (4.5 s) and
+	// 1.4x (8 s) faster with the same framing, motion and faces.
+	Spark bool `json:"spark"`
+	// RefCache: reference pictures are worked out on the first step and reused after (--ref-cache dna).
+	RefCache bool `json:"ref_cache"`
 }
 
 // DefaultSpeed is what a new install uses.
-var DefaultSpeed = Speed{LiteCa: true, Spectral: "off"}
+var DefaultSpeed = Speed{LiteCa: true, Spectral: "off", Spark: true}
 
 // Speed reads the setting (the default when none is saved).
 func (s Store) Speed() Speed {

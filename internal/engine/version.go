@@ -15,6 +15,7 @@ const (
 	TelaIdeogramCanvas = "0.5.24" // Ideogram 4.6 --canvas / --mask / --denoise
 	TelaIdleUnload     = "0.5.26" // tela serve --idle-unload-seconds: frees the GPU after a quiet spell
 	TelaLivePreview    = "0.5.26" // GET /v1/videos/{id}/preview: the render so far, while it runs
+	TelaRefCache       = "0.5.14" // ref-cache: the reference pictures' keys and values are computed once
 	TelaPrefixNoiseAug = "0.6.0"  // prefix-noise-aug: a little noise on the frames a 续拍 carries over
 )
 

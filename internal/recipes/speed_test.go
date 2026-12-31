@@ -108,3 +108,52 @@ func TestPinList(t *testing.T) {
 		}
 	}
 }
+
+func TestSparkAndRefCache(t *testing.T) {
+	pl := Planner{}
+	hd, small := &Plan{Width: 4096, Height: 2304}, &Plan{Width: 1344, Height: 768}
+	video := &Recipe{Kind: "video"}
+	for _, c := range []struct {
+		name string
+		set  bool
+		r    *Recipe
+		plan *Plan
+		p    model.Params
+		ideo bool
+		want string
+	}{
+		{"off in the settings", false, video, small, model.Params{}, false, ""},
+		{"on in the settings", true, video, small, model.Params{}, false, "spark=on"},
+		{"the job says no", true, video, small, model.Params{"spark": "off"}, false, ""},
+		{"the job says yes, 35 %", false, video, small, model.Params{"spark": "on", "spark_keep": 0.35}, false, "spark=on spark-topk=0.35"},
+		{"a big still", false, &Recipe{Kind: "image"}, hd, model.Params{}, false, "spark=on"},
+		{"a small still ignores the video setting", true, &Recipe{Kind: "image"}, small, model.Params{}, false, ""},
+		{"Remake", false, &Recipe{Kind: "video", Remake: "swap"}, small, model.Params{}, false, "spark=on"},
+		{"Ideogram", true, &Recipe{Kind: "image"}, hd, model.Params{"spark": "on"}, true, ""},
+	} {
+		pl.Speed = func() Speed { return Speed{Tela: "0.6.3", Spark: c.set} }
+		if got := strings.Join(pl.sparkOptions(c.r, c.plan, c.p, c.ideo), " "); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+	refs := map[string]any{"refs": []string{"a.png"}}
+	for _, c := range []struct {
+		name string
+		sp   Speed
+		r    *Recipe
+		p    model.Params
+		body map[string]any
+		want string
+	}{
+		{"setting", Speed{Tela: "0.6.3", RefCache: true}, video, model.Params{}, refs, "ref-cache=dna"},
+		{"job", Speed{Tela: "0.6.3"}, video, model.Params{"ref_cache": "on"}, refs, "ref-cache=dna"},
+		{"job off", Speed{Tela: "0.6.3", RefCache: true}, video, model.Params{"ref_cache": "off"}, refs, ""},
+		{"no references", Speed{Tela: "0.6.3", RefCache: true}, video, model.Params{}, map[string]any{}, ""},
+		{"ControlNet", Speed{Tela: "0.6.3", RefCache: true}, &Recipe{Kind: "video", Control: true}, model.Params{}, refs, ""},
+		{"old tela", Speed{Tela: "0.5.13", RefCache: true}, video, model.Params{}, refs, ""},
+	} {
+		if got := strings.Join(pl.refCache(c.sp, c.r, c.p, c.body, nil), " "); got != c.want {
+			t.Errorf("%s: %q, want %q", c.name, got, c.want)
+		}
+	}
+}

@@ -3,14 +3,18 @@ package web
 import (
 	"context"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/moyuwangzi/tela-workbench/internal/apperr"
 	"github.com/moyuwangzi/tela-workbench/internal/director"
+	"github.com/moyuwangzi/tela-workbench/internal/engine"
 	"github.com/moyuwangzi/tela-workbench/internal/llm"
 	"github.com/moyuwangzi/tela-workbench/internal/media"
+	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/prompts"
+	"github.com/moyuwangzi/tela-workbench/internal/recipes"
 	"github.com/moyuwangzi/tela-workbench/internal/skills"
 )
 
@@ -27,6 +31,48 @@ func taskReply(id string) map[string]string { return map[string]string{"task": i
 // llmStatus: is the prompt AI reachable? Asked only when someone looks (settings page, 「重新检测」).
 func (s *Server) llmStatus(r *http.Request) (any, error) { return s.LLM.Status(r.Context()), nil }
 
+// llmEffort: GET /api/llm/effort — the thinking levels of the AI in use, for the slider in 「高级设置」.
+func (s *Server) llmEffort(r *http.Request) (any, error) {
+	p, err := s.Settings.ActiveProfile()
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]any{"name": p.Name, "model": p.Model}
+	e, err := s.LLM.EffortOf(r.Context())
+	if err != nil { // no address yet: say so where the slider would be
+		e = llm.Effort{Levels: []string{}, Why: apperr.Message(err)}
+	}
+	out["effort"] = e
+	return out, nil
+}
+
+// tuning: GET /api/tuning/{recipe} — what a recipe renders with when 「高级设置」 is left alone, and which of
+// its settings the model and the engine here take.
+func (s *Server) tuning(r *http.Request) (any, error) {
+	rec := recipes.ByID(r.PathValue("recipe"))
+	if rec == nil {
+		return nil, apperr.NotFound("没有这个功能")
+	}
+	prof := s.Rules.ProfileOf(s.Rules.SlotFor(rec.ID, nil), nil)
+	shift := prof.Shift
+	if rec.Kind == "image" && prof.Still != "" {
+		shift = prof.Still
+	}
+	if shift == "" {
+		shift = "12/3"
+	}
+	video, _, _ := strings.Cut(shift, "/")
+	ideo := engine.IsIdeogram(prof.Checkpoint)
+	own := ideo || prof.Auto || rec.Remake != "" // tela samples these its own way
+	tela := strings.TrimPrefix(s.installedTela(), "v")
+	return map[string]any{"steps": engine.RecommendedSteps(prof.Checkpoint, prof.Lora), "slot_steps": prof.Sampling.Steps,
+		"label": prof.Label, "sampler": prof.Sampler, "shift": model.ToFloat(video, 12), "samplers": model.Samplers,
+		"tunable": !own, "cfg": !ideo, "guidance": rec.Kind == "video" && rec.Remake == "",
+		"slg": rec.Kind == "video" && rec.Remake == "" && !rec.Control, "spark": !ideo, "spark_always": rec.Remake != "",
+		"ref_cache": slices.Contains([]string{"ref", "board", "motion", "swap", "vedit"}, rec.ID) && !ideo && engine.TelaAtLeast(tela, engine.TelaRefCache),
+		"speed":     s.Settings.Speed()}, nil
+}
+
 type promptReq struct {
 	Recipe     *string             `json:"recipe"`
 	Idea       string              `json:"idea"`
@@ -36,6 +82,7 @@ type promptReq struct {
 	VideoStart float64             `json:"video_start"`
 	Aspect     *string             `json:"aspect"`   // 出图 / 改图: "auto" lets the expander pick (or keep) the canvas
 	MaskRef    string              `json:"mask_ref"` // 局部重绘: the painted mask, shown to the AI
+	Effort     string              `json:"effort"`   // how hard the AI thinks, "" = its own default
 	Facefix    bool                `json:"facefix"`  // 局部重绘 with 细节放大重画: the prompt is for the painted part alone
 }
 
@@ -53,6 +100,8 @@ func (s *Server) makePrompt(r *http.Request) (any, error) {
 		return nil, invalid("sound 只能是 generate / none / keep")
 	case req.VideoStart < 0:
 		return nil, invalid("video_start 不能小于 0")
+	case !llm.ValidEffort(req.Effort):
+		return nil, invalid("effort 不认识")
 	}
 	seconds, sound, aspect := 5.0, "generate", "auto"
 	if req.Seconds != nil {
@@ -73,7 +122,7 @@ func (s *Server) makePrompt(r *http.Request) (any, error) {
 	}
 	recipe := *req.Recipe
 	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
-		return s.Prompts.ForRecipe(ctx, recipe, req.Idea, req.Inputs, seconds, sound, req.VideoStart, aspect,
+		return s.Prompts.ForRecipe(llm.WithEffort(ctx, req.Effort), recipe, req.Idea, req.Inputs, seconds, sound, req.VideoStart, aspect,
 			prompts.Inpaint{Mask: req.MaskRef, CloseUp: req.Facefix})
 	})), nil
 }
@@ -187,6 +236,9 @@ func (s *Server) shotPrompt(r *http.Request) (any, error) {
 	chained := idx > 0 && (shot.Link == "chain" || shot.Link == "extend")
 	extend := chained && shot.Link == "extend"
 	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
+		if shot.Adv != nil {
+			ctx = llm.WithEffort(ctx, shot.Adv.Effort)
+		}
 		if idx > 0 {
 			return s.Prompts.ShotPromptResult(ctx, doc, shot, &doc.Shots[idx-1], chained, "", extend)
 		}

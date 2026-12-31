@@ -27,6 +27,8 @@ var (
 	reTextLora = regexp.MustCompile(`(?i)magic_prompt|qwen3vl`)
 	// speed LoRAs made for the video models (step distillation): H3-Image is already distilled to 6 steps
 	reAccel = regexp.MustCompile(`(?i)pika|turbo|lightx2v|distill|\d+[-_]?steps?\b`)
+	// LightX2V's H3 turbo LoRAs under their published names (minimax_h3_fl2v_turbo_8step_v1.0_768p…)
+	reH3Turbo = regexp.MustCompile(`(?i)h3.*turbo.*8[-_]?step`)
 )
 
 // IsIdeogram: Ideogram 4.6 dev is a separate image model (CFG-free, 12-step Euler, Flux.2 VAE, Qwen3-VL-8B).
@@ -67,7 +69,9 @@ type Sampling struct {
 	Steps   int    // 0 = tela's own schedule
 	Knots   string // a sigma curve; "" = none
 	CFG     float64
-	Auto    bool // tela picks everything (H3-Image)
+	Auto    bool   // tela picks everything (H3-Image)
+	Shift   string // timestep shift, picture/sound; "" = tela's own 12/3
+	Still   string // the shift for a still made with a video model, "" = Shift
 	Label   string
 }
 
@@ -92,10 +96,16 @@ func SamplingFor(checkpoint, lora string) Sampling {
 		return Sampling{Sampler: "euler", Steps: 6, Knots: viggleKnots[kind], CFG: 1, Label: "Viggle 官方 6 步"}
 	case strings.Contains(lo, "pika"):
 		return Sampling{Sampler: "lcm", Steps: 6, Knots: pika6StepKnots, CFG: 1, Label: "Pika 加速 6 步（LCM）"}
+	case strings.Contains(lo, "anyflow"): // NVIDIA AnyFlow 2.0: 4 steps, 6 and 8 work too
+		return Sampling{Sampler: "euler", Steps: 4, CFG: 1, Shift: "12/3", Label: "AnyFlow 加速 4 步"}
+	case strings.Contains(lo, "lightx2v") || reH3Turbo.MatchString(lo): // its own sigma curve is 8 steps at 6/3
+		return Sampling{Sampler: "euler", Steps: 8, CFG: 1, Shift: "6/3", Label: "LightX2V 加速 8 步"}
+	case strings.Contains(ck, "fasth3"):
+		return Sampling{Sampler: "euler", Steps: 8, CFG: 1, Shift: "6/3", Label: "模型内置加速 8 步"}
 	case strings.Contains(ck, "8step") || strings.Contains(ck, "turbo"):
 		return Sampling{Sampler: "euler", Steps: 8, CFG: 1, Label: "模型内置加速 8 步"}
 	}
-	return Sampling{Sampler: "euler", Steps: 25, CFG: 1, Label: "原生 25 步（慢，约 3 倍时间）"}
+	return Sampling{Sampler: "euler", Steps: 25, CFG: 1, Shift: "6/3", Still: "3/3", Label: "原生 25 步（慢，约 3 倍时间）"}
 }
 
 // CheckPair says why a LoRA does not suit a checkpoint ("" = it does).

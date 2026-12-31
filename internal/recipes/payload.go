@@ -113,16 +113,36 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 		body["cfg"] = 1.0 // Ideogram 4.6 is CFG-free: cfg > 1 and a negative prompt are refused outright
 	} else if neg := p.Str("negative"); neg != "" {
 		opts = append(opts, "prompt-neg="+neg)
+	} else if cfg > 1 { // tela refuses CFG above 1 without one
+		opts = append(opts, "prompt-neg="+DefaultNegative)
 	}
-	if prof.Knots != "" && userSteps == 0 {
+	// 高级设置: another sampler or timestep shift. Not for models tela samples its own way.
+	tunable := !ideo && !prof.Auto && r.Remake == ""
+	shift := prof.Shift
+	if r.Kind == "image" && prof.Still != "" {
+		shift = prof.Still
+	}
+	userShift := p.Num("shift", 0)
+	if tunable {
+		if s := p.Str("sampler"); s != "" {
+			body["sampler"] = s
+		}
+		if userShift > 0 {
+			shift = media.G(userShift) + "/3"
+		}
+	} else {
+		userShift = 0
+	}
+	if shift != "" {
+		opts = append(opts, "shift="+shift)
+	}
+	if prof.Knots != "" && userSteps == 0 && userShift == 0 {
 		// tela drops knots whenever "steps" is sent too (it rebuilds the schedule from steps + shift), so a
 		// distilled model's own sigma curve only applies when steps is left out
 		opts = append(opts, "knots="+prof.Knots)
 		delete(body, "steps")
 	}
-	if r.Remake != "" || (float64(plan.Width*plan.Height) >= 8e6 && !ideo) {
-		opts = append(opts, "spark=on") // tela's sparse attention: Viggle's preset and big stills use it
-	}
+	opts = append(opts, pl.sparkOptions(r, plan, p, ideo)...)
 	sound := p.Str("sound")
 	if sound == "" {
 		sound = "generate"
@@ -419,6 +439,9 @@ func (pl Planner) Payload(j *model.Job) (map[string]any, error) {
 	}
 	return body, nil
 }
+
+// DefaultNegative goes with a CFG above 1 when the user wrote no negative prompt.
+const DefaultNegative = "low quality, blurry, distorted, deformed hands, extra limbs, flicker, text, watermark"
 
 // offSize turns snapback off without the option: tela serve (0.6.2) takes a default checkpoint kept in a subfolder
 // for an H3 model and refuses Ideogram's options. Snapback only runs when the output is exactly as large as the

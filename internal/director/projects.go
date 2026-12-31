@@ -272,7 +272,8 @@ func (s Service) Save(pid string, doc map[string]any) (*model.Project, error) {
 		shot := model.Shot{ID: str(sh["id"], 16), Title: str(sh["title"], 60),
 			Seconds: num(sh["seconds"], 4.0, 1.0, 20.0), Text: str(sh["text"], 4000),
 			Dialogue: str(sh["dialogue"], 1000), Cards: []string{}, Refs: cleanRefs(sh["refs"]),
-			Prompt: str(sh["prompt"], 20000), Chosen: model.OptStr(str(sh["chosen"], 40))}
+			Prompt: str(sh["prompt"], 20000), Chosen: model.OptStr(str(sh["chosen"], 40)),
+			Adv: model.CleanShotAdv(sh["adv"])}
 		if shot.ID == "" {
 			shot.ID = textutil.HexID(6)
 		}

@@ -3,6 +3,7 @@
 import { ask } from "../../dialogs/confirm";
 import { computed, nextTick, reactive, ref } from "vue";
 import BusyButton from "../BusyButton.vue";
+import { forgetEffort } from "../../lib/advanced";
 import { api, errText } from "../../lib/api";
 import { t, tr } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
@@ -81,6 +82,7 @@ async function fetchModels(quiet = false) {
 }
 
 async function load(selectId?: string) {
+  forgetEffort(); // another AI has other thinking levels
   try { s.value = await api("api/settings"); error.value = ""; } catch (e) { error.value = errText(e); return; }
   drafts.clear();
   show(selectId && (byId.value.has(selectId) || selectId === NEW) ? selectId : s.value!.active);

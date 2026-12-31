@@ -65,7 +65,7 @@ var (
 	keepJob = []string{"id", "recipe", "kind", "title", "width", "height", "duration", "created", "started", "finished",
 		"shot", "parent", "loras", "slot", "output", "poster"}
 	keepParams = []string{"prompt", "idea", "negative", "seconds", "aspect", "quality", "sound", "seed", "steps", "cfg",
-		"title", "prompt_auto", "upscale_scale"}
+		"title", "prompt_auto", "upscale_scale", "sampler", "shift", "spark", "spark_keep", "ref_cache", "effort"}
 	keepRequest = []string{"model", "seed", "steps", "cfg", "sampler", "size", "frames", "upscaler", "upscale_model", "scale"}
 	// the job fields an imported take may bring (the page's fields)
 	publicFields = []string{"id", "recipe", "kind", "title", "params", "status", "progress", "stage", "error",

@@ -194,7 +194,7 @@ func TestParityRecipes(t *testing.T) {
 				body["seed"] = "random"
 			}
 			want := withoutSnapback(generic(c.Payload))
-			if got := normalize(body); !reflect.DeepEqual(got, want) {
+			if got := withoutTuning(normalize(body)); !reflect.DeepEqual(got, want) {
 				t.Errorf("%s: payload\n got  %v\n want %v", name, got, want)
 			}
 			if got := normalize(j.Params); !reflect.DeepEqual(got, generic(c.ParamsAfter)) {
@@ -206,4 +206,24 @@ func TestParityRecipes(t *testing.T) {
 	if checked < 90 {
 		t.Fatalf("only %d cases checked", checked)
 	}
+}
+
+// withoutTuning drops what the Python version did not send: the timestep shift of the native models, and the
+// stock negative prompt that goes with a CFG above 1.
+func withoutTuning(v any) any {
+	m := v.(map[string]any)
+	list, ok := m["options"].([]any)
+	if !ok {
+		return v
+	}
+	keep := []any{}
+	for _, o := range list {
+		if s := o.(string); s != "shift=6/3" && s != "shift=3/3" && s != "prompt-neg="+DefaultNegative {
+			keep = append(keep, o)
+		}
+	}
+	if m["options"] = keep; len(keep) == 0 {
+		delete(m, "options")
+	}
+	return m
 }

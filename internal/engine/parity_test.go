@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/moyuwangzi/tela-workbench/internal/settings"
@@ -100,7 +101,14 @@ func TestParityEngine(t *testing.T) {
 			t.Errorf("RoleOf(%q) = %q, want %q", name, got, want)
 		}
 	}
+	// The Python version ran the 8-step LightX2V LoRAs at 25 steps: sampling_test.go says what is right.
+	lightx2v := func(lora string) bool {
+		return strings.Contains(lora, "lightx2v") || strings.Contains(lora, "h3_turbo")
+	}
 	for _, c := range f.Sampling {
+		if lightx2v(c.Lora) {
+			continue
+		}
 		if got := samplingMap(SamplingFor(c.Ck, c.Lora)); !reflect.DeepEqual(got, c.Rec) {
 			t.Errorf("SamplingFor(%q, %q) = %v, want %v", c.Ck, c.Lora, got, c.Rec)
 		}
@@ -116,6 +124,9 @@ func TestParityEngine(t *testing.T) {
 		}
 	}
 	for _, c := range f.WithSteps {
+		if lightx2v(c.Lora) {
+			continue
+		}
 		got := samplingMap(WithSteps(SamplingFor(c.Ck, c.Lora), c.Steps, c.Ck, c.Lora))
 		if !reflect.DeepEqual(got, c.Rec) {
 			t.Errorf("WithSteps(%q, %q, %v) = %v, want %v", c.Ck, c.Lora, c.Steps, got, c.Rec)
