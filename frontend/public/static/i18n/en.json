@@ -312,7 +312,6 @@
 "先说画面类型和风格，再说主体，然后环境、光线、镜头。": "Start with the kind of picture and its style, then the subject, then setting, light and lens.",
 "全不选": "Select none",
 "全能参考": "Multi-reference",
-"全能参考、动作迁移、导演台、带参考图的出图": "Multi-reference, motion transfer, Director, images with references",
 "全能参考、动作迁移、导演台的参考镜头（Ref2VA）": "Full reference, motion transfer, Director shots with references (Ref2VA)",
 "全能参考（Ref2VA）用官方的六段格式。素材按顺序编号，<Picture 1>、<Audio 1> 这些标签就是它们在提示词里的名字。": "Multi-reference (Ref2VA) uses the official six-part format. Media are numbered in order; tags like <Picture 1> and <Audio 1> are their names in the prompt.",
 "全能融合": "All-in-one",
@@ -1612,5 +1611,18 @@
 "干净利落的商业广告：产品是主角，每个动作只展示一个卖点，收尾定在产品上。适合带货、新品、品牌。": "Clean commercial: the product is the hero, each action shows one selling point, and it ends on the product. For sales, launches and brands.",
 "音乐 MV": "Music video",
 "跟着音乐走的短片：动作和运镜卡在拍子上，画面有反复出现的意象。适合歌曲、情绪片、舞蹈。": "A short that follows the music: movement and camera land on the beat, with a recurring motif. For songs, mood pieces and dance.",
-"要求的运镜写得太小，画面上看不出来（the text asks for this camera move: give it medium or large amplitude）": "The camera move you asked for is written too small to be seen"
+"要求的运镜写得太小，画面上看不出来（the text asks for this camera move: give it medium or large amplitude）": "The camera move you asked for is written too small to be seen",
+"分镜草稿": "Sketch storyboard",
+"画几格简笔画当分镜，加上人物和场景图，一次拍成多个镜头的视频。不用会画画，火柴人就行。": "Sketch a few panels, add pictures of people and places, and get one video with several shots. No drawing skills needed: stick figures will do.",
+"人物 / 场景 / 道具": "People / places / props",
+"成片里要长这样的人、怪物、场景，一张图一样": "People, creatures and places as they should look in the video, one per picture",
+"一张图里画好所有格子，从左到右、从上到下，最多 9 格": "All panels in one picture, left to right, top to bottom, 9 at most",
+"例：1，低角度拍怪物的腿，前面有蜡烛，镜头慢慢推近。2，怪物上半身，低着头发呆，镜头横移。3，女主角背影，伸出一只手，指尖绕着红线…": "E.g. 1: low angle on the monsters' legs, candles in front, slow push in. 2: the monsters from the waist up, heads down, the camera slides sideways. 3: the heroine from behind, one hand out, a red thread around her fingertip…",
+"分镜草稿用官方的六段格式，草稿图只管构图、站位、动作和镜头顺序，长相和画风来自另外几张图。": "A sketch storyboard uses the official six-section format. The sketch only sets framing, placement, poses and the order of shots; looks and style come from the other pictures.",
+"每格写一句：景别、谁在做什么、镜头怎么动。写清火柴人是谁。": "Write one sentence per panel: how close, who does what, how the camera moves. Say who each stick figure is.",
+"草稿画得越准，构图跟得越准；彩色线条可以表示红线、光、风这类特效。": "The more exact the sketch, the closer the framing. Coloured lines can stand for threads, light or wind.",
+"每格大约要 2 秒：4 格选 8 到 10 秒，9 格选 20 秒左右。": "A panel needs about 2 seconds: 8 to 10 s for 4 panels, about 20 s for 9.",
+"一定要写明草稿的线条、白纸和格子边框不出现在成片里，AI 写提示词时会自动加上。": "Always state that the sketch's lines, white paper and borders do not appear in the video; the AI adds this by itself.",
+"全能参考、分镜草稿、动作迁移、导演台、带参考图的出图": "Full reference, sketch storyboard, motion transfer, director, images with references",
+"subject_definitions:\n<Subject 1> is the [人物] shown in <Picture 1>; [脸、发型、服装要点].\n<Subject 2> is the [场景] shown in <Picture 2>; [场景要点].\n<Picture 3> is a storyboard reference for [Shot 1] to [Shot 4], defining their viewpoint, subject placement, poses and shot order.\n\nsummary: [一句话：做什么样的视频，谁、在哪]\n\nretention_analysis: <Subject 1> is fully preserved … <Picture 3>: reference - only framing, placement and poses are followed; its pencil lines, white paper, panel borders and stick figures never appear in the video.\n\ndetailed_description: [画风]. [Shot 1] [景别、机位], [谁在画面哪里], [动作]. The camera [运镜]. [Shot 2] At 00:02.500, the shot cuts to …\n\noverall_soundscape: [环境声].\n\nnon_diegetic_music: [配乐，没有就写 N/A].": "subject_definitions:\n<Subject 1> is the [person] shown in <Picture 1>; [face, hair, clothes].\n<Subject 2> is the [place] shown in <Picture 2>; [what matters about the place].\n<Picture 3> is a storyboard reference for [Shot 1] to [Shot 4], defining their viewpoint, subject placement, poses and shot order.\n\nsummary: [one sentence: what kind of video, who, where]\n\nretention_analysis: <Subject 1> is fully preserved … <Picture 3>: reference - only framing, placement and poses are followed; its pencil lines, white paper, panel borders and stick figures never appear in the video.\n\ndetailed_description: [style]. [Shot 1] [framing, camera height], [who is where in the frame], [action]. The camera [camera move]. [Shot 2] At 00:02.500, the shot cuts to …\n\noverall_soundscape: [ambience].\n\nnon_diegetic_music: [music, or N/A]."
 }

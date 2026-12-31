@@ -13,11 +13,12 @@ Animated paper collage: figures and things cut or torn from vintage magazines, h
 - Join shots by a paper action: a sheet torn away, a hand of paper sweeping across, one shape becoming part of the next picture.
 
 ## shot
-- Pieces are assembled on screen: they snap, slide, flip or are slapped down into place one after another, overshoot a little and stick. Say in which order and from which side.
+- The people, things and place the shot starts with are complete and glued down in the first frame. Assemble on screen only what the text has appear or change, and small scraps.
+- What is assembled does it visibly: pieces snap, slide, flip or are slapped down into place one after another, overshoot a little and stick. Say in which order and from which side.
 - A figure is a few pieces (head, body, arms) hinged at the joints; it moves in short jerky holds of about a tenth of a second, never fluidly.
 - Torn edges tremble slightly between holds, as if each frame was glued again.
 - Keep it readable: at most three pieces move at once, and the finished picture holds for at least a second.
-- Camera: straight on and flat; static, or one quick push or slide timed to a piece landing. No depth of field.
+- Camera: straight on and flat, no depth of field; static when the text asks for no move. A push in, pull back or slide the text asks for starts in the first second and runs evenly to the end: the whole sheet grows, shrinks or slides as one, with all its pieces, and the outer pieces leave or enter the frame.
 - Avoid written words unless the user gives them; then quote them exactly and make them the largest shape.
 
 ## sound

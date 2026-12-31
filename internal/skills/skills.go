@@ -18,6 +18,22 @@ import (
 //go:embed builtin/*.md
 var builtin embed.FS
 
+//go:embed craft/sketch-board.md
+var sketchBoard string
+
+// Board is how to turn a rough storyboard drawing into one video of several shots (the 分镜草稿 recipe): not a look,
+// so it is not in All. Read is for reading the drawing, Write for writing the prompt.
+var Board = loadBoard()
+
+func loadBoard() (b struct{ Read, Write string }) {
+	_, text, ok := strings.Cut(sketchBoard, "\n## read\n")
+	if b.Read, b.Write, _ = strings.Cut(text, "\n## write\n"); !ok || b.Write == "" {
+		panic("craft/sketch-board.md: sections missing")
+	}
+	b.Read, b.Write = strings.TrimSpace(b.Read), strings.TrimSpace(b.Write)
+	return b
+}
+
 // Skill is one look.
 type Skill struct {
 	ID         string   `json:"id"`

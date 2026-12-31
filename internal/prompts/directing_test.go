@@ -7,9 +7,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/moyuwangzi/tela-workbench/internal/engine"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
+	"github.com/moyuwangzi/tela-workbench/internal/modeldirs"
+	"github.com/moyuwangzi/tela-workbench/internal/recipes"
+	"github.com/moyuwangzi/tela-workbench/internal/settings"
 	"github.com/moyuwangzi/tela-workbench/internal/skills"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
+	"github.com/moyuwangzi/tela-workbench/internal/testutil"
 )
 
 func directed(t *testing.T) (*Writer, *fakeLLM) {
@@ -80,7 +85,11 @@ func TestDirectedWithoutLook(t *testing.T) {
 // A camera move the text asks for must be written, and not taken back by a picture that "stays still".
 func TestCameraProblems(t *testing.T) {
 	for _, c := range []struct{ body, wish, want string }{
-		{"The camera pushes in from her waist to her face while she holds her pose.", "镜头推近她的脸", ""},
+		{"The camera pushes in with large amplitude from her waist to her face while she holds her pose.", "镜头推近她的脸", ""},
+		{"The camera pushes in slowly from her waist to her face.", "镜头推近她的脸", "没有写运镜的幅度"},
+		{"The camera pushes in with medium amplitude at slow speed.", "镜头推近", "推拉幅度写得不够"},
+		{"The camera pushes in with medium amplitude at slow speed.", "镜头稍微推近", ""},
+		{"The camera pans right with medium amplitude.", "镜头横移，推到门口", ""},
 		{"The camera pushes in slowly while the rest of the drawing stays still.", "镜头推近", "drawing stays still"},
 		{"The camera holds a static shot. She blinks.", "镜头缓慢推进", "没有写出要求的运镜"},
 		{"The camera pushes in with small amplitude at slow speed.", "镜头缓慢推近", "写得太小"},
@@ -156,5 +165,26 @@ func TestDirectedSplit(t *testing.T) {
 	skill, _ := skills.Get("live-cinema")
 	if sys := fake.calls[0]["system"].(string); !strings.Contains(sys, skill.Storyboard) || !strings.HasPrefix(sys, tx.SplitSystem) {
 		t.Error("the look's storyboard rules are missing")
+	}
+}
+
+// The 视频 page checks the camera move the idea asks for as well.
+func TestRecipeCamera(t *testing.T) {
+	w, fake := directed(t)
+	db, err := store.Open(filepath.Join(t.TempDir(), "wb.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	w.Planner = recipes.Planner{Rules: engine.Rules{Models: modeldirs.Only(testutil.Models(t)), Settings: settings.Store{DB: db}}}
+	weak := answer("[Shot 1] She waits. The camera pushes in with small amplitude to her face.")
+	good := answer("[Shot 1] She waits. The camera pushes in with large amplitude to her face.")
+	fake.answers = []string{weak, good}
+	res, err := w.ForRecipe(context.Background(), "t2v", "她在等车，镜头缓慢推近到她的脸", map[string][]string{}, 5, "generate", 0, "16:9", Inpaint{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res["retried"] != true || len(fake.calls) != 2 || !strings.Contains(res["prompt"].(string), "large amplitude") {
+		t.Errorf("%d calls, %v", len(fake.calls), res)
 	}
 }

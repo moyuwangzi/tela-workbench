@@ -78,6 +78,20 @@ func generic(v any) any {
 	return out
 }
 
+// withoutBoard drops 分镜草稿, a recipe the Python version does not have.
+func withoutBoard(v any) any {
+	pub, _ := v.(map[string]any)
+	list, _ := pub["recipes"].([]any)
+	var out []any
+	for _, x := range list {
+		if r, _ := x.(map[string]any); r["id"] != "board" {
+			out = append(out, x)
+		}
+	}
+	pub["recipes"] = out
+	return pub
+}
+
 // withoutSnapback is one difference from the Python version on purpose: for a checkpoint in a subfolder (the
 // request names no model) tela serve refuses snapback=off, so it is not sent (see offSize).
 func withoutSnapback(v any) any {
@@ -143,7 +157,7 @@ func TestParityRecipes(t *testing.T) {
 	for _, c := range cases {
 		if c.I == nil { // an engine setup: save it and compare the public recipe list
 			db.PutSetting("engine", c.Config)
-			if got := generic(pl.Public()); !reflect.DeepEqual(got, generic(c.Public)) {
+			if got := withoutBoard(generic(pl.Public())); !reflect.DeepEqual(got, generic(c.Public)) {
 				t.Errorf("%s: public recipes differ\n got  %v\n want %v", c.Engine, got, c.Public)
 			}
 			continue

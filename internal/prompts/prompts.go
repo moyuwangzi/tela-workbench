@@ -791,6 +791,11 @@ func (w *Writer) ForRecipe(ctx context.Context, recipeID, idea string, inputs ma
 		return w.withGuide(rules, fullRef)
 	}
 
+	// the camera move the idea asks for is checked shot by shot, as in the director
+	var camera func(string) []string
+	if w.Directing {
+		camera = func(text string) []string { return boardCamera(text, ideaText) }
+	}
 	switch {
 	case r.Extend:
 		vid := firstOf(mats, "video")
@@ -861,7 +866,7 @@ func (w *Writer) ForRecipe(ctx context.Context, recipeID, idea string, inputs ma
 		if err != nil {
 			return nil, err
 		}
-		return w.write(ctx, system, user, nil, "base", nil, "", nil)
+		return w.writeChecked(ctx, system, user, nil, "base", nil, "", nil, camera)
 	case recipeID == "i2v":
 		base = append(base, "Mode: I2VA. The attached image is the first frame <Picture 1>. The first line MUST be "+
 			"exactly:\n"+tx.I2VLine+"\nthen a blank line, then the three core fields. Shot 1 starts from "+
@@ -870,7 +875,7 @@ func (w *Writer) ForRecipe(ctx context.Context, recipeID, idea string, inputs ma
 		if err != nil {
 			return nil, err
 		}
-		return w.write(ctx, system, user, images, "base", tags, tx.I2VLine, nil)
+		return w.writeChecked(ctx, system, user, images, "base", tags, tx.I2VLine, nil, camera)
 	case recipeID == "fl2v":
 		line := fl2vLine(seconds)
 		base = append(base, "Mode: FL2VA with a single shot. The first attached image is the first frame (Picture 1), "+
@@ -880,7 +885,11 @@ func (w *Writer) ForRecipe(ctx context.Context, recipeID, idea string, inputs ma
 		if err != nil {
 			return nil, err
 		}
-		return w.write(ctx, system, user, images, "base", tags, line, nil)
+		return w.writeChecked(ctx, system, user, images, "base", tags, line, nil, camera)
+	}
+
+	if recipeID == "board" {
+		return w.boardPrompt(ctx, user, ideaText, mats, images, tags, seconds, sound)
 	}
 
 	// full-reference modes
@@ -906,7 +915,10 @@ func (w *Writer) ForRecipe(ctx context.Context, recipeID, idea string, inputs ma
 	if err != nil {
 		return nil, err
 	}
-	return w.write(ctx, system, user, images, "ref", tags, "", nil)
+	if recipeID == "motion" { // the camera follows the guide video
+		camera = nil
+	}
+	return w.writeChecked(ctx, system, user, images, "ref", tags, "", nil, camera)
 }
 
 func fl2vLine(seconds float64) string {

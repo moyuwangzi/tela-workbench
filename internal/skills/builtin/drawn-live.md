@@ -5,7 +5,7 @@ fits: everyday wonder, childhood imagination, a drawn character or creature in t
 avoid: 3D CG, fully animated, cel-shaded background, anime background
 ---
 ## look
-Hand-drawn 2D characters inside real live-action footage: the characters are drawn with a loose dark pencil line and flat gouache colour, the place, light, weather and objects around them are really filmed. The drawn and the real never swap materials.
+A 2D cartoon animated on top of real live-action footage: the characters are flat hand-drawn cartoons with a clear dark ink outline and flat gouache colour, never real people, and the place, light, weather and objects around them are really filmed. The drawn and the real never swap materials.
 
 ## storyboard
 - Say for every shot which things are drawn and which are filmed, and keep that list the same through the film.
@@ -14,6 +14,8 @@ Hand-drawn 2D characters inside real live-action footage: the characters are dra
 
 ## shot
 - State it plainly near the start: which subject is a flat drawing and that the street, room or landscape is real filmed footage. Repeat the word drawn or real when they touch.
+- The closer the view, the more easily a drawing turns into a real person. From a medium shot inwards describe the face as a drawing: a dark ink outline around face, hair and hands, eyes as simple dark shapes, one flat skin colour, hair as one solid shape, no skin texture and no photographic light on it. Say that it is still a flat drawing in the last frame.
+- In retention_analysis keep the medium too: "drawn as in its picture, a flat 2D cartoon in every frame".
 - The drawn line wobbles gently as if redrawn several times a second; the drawing stays flat, without volume shading or 3D turning.
 - Seat the drawing in the real space: the correct size beside a named real object, feet on the real ground, a soft real shadow or reflection under it, real things passing in front of it.
 - When it touches something real, the real thing answers physically: water splashes, a door swings, cloth dents.

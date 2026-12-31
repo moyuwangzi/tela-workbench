@@ -18,6 +18,7 @@ Music video: bold expressive light with one dominant colour and one contrasting 
 - One gesture, clear from beginning to end, with cloth, hair, rain or dust carrying the rhythm after it.
 - When someone sings, say so and describe the mouth, breath and shoulders moving with the line; the sung line stays word for word. Otherwise the lips stay closed.
 - Camera: one flowing move for the whole shot (a push in, an arc, a slow rise) that reaches its best framing on the strongest beat.
+- However strong the backlight, a soft light from the front or side keeps the eyes and mouth of a singing or acting face readable; only a figure seen from afar or from behind becomes a silhouette.
 - Light is part of the rhythm: one named change at most (a lamp flares, the colour deepens), never flicker.
 - On-screen lyrics only when the user asks for them; then exactly the given words, in one place, readable.
 

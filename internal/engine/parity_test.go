@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -29,6 +30,9 @@ func samplingMap(s Sampling) map[string]any {
 // roundTrip turns a Go value into the generic JSON shape the fixture was decoded into.
 func roundTrip(v any) any {
 	b, _ := json.Marshal(v)
+	for _, added := range []string{"分镜草稿、", `"board",`} { // a recipe the Python version does not have
+		b = bytes.ReplaceAll(b, []byte(added), nil)
+	}
 	var out any
 	json.Unmarshal(b, &out)
 	return out

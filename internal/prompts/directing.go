@@ -50,13 +50,21 @@ func shotDirecting(seconds float64, fullRef bool, dialogue string, skill skills.
 			"they face, and one or two landmarks. What they hold, wear or stand beside is complete and in its place in the " +
 			"very first frame, unless the text has it arrive. It stays so until a movement you describe changes it.",
 		"- Write an action as something visible: which part of the body, which way, how far, how fast, what it touches, and " +
-			"how it settles. Turn feelings into eyes, brows, mouth, hands and breath; do not explain them.",
+			"how it settles. Turn feelings into eyes, brows, mouth, hands and breathing; do not explain them. Breath itself is invisible: no cloud, mist or vapour at " +
+			"the mouth, which looks like smoke, unless the text asks for freezing cold.",
+		"- An expression the text names (a smile, tears, fright) has to be seen by the viewer: turn the face towards the " +
+			"camera, begin it early enough to last at least a second, and write it at full strength (\"a wide smile that shows " +
+			"her teeth and lifts her cheeks\"), not as a hint, unless the text says it is faint.",
 		"- One thing leads at a time. Whoever is not acting stays nearly still but alive: a blink, a breath, moving cloth.",
 		"- Camera: one idea for the whole shot, either static or a single move with a reason. Do not chain moves.",
 		"- A camera move is an action of its own, as important as the subject's. Give the framing it starts from and the " +
-			"framing it ends on (\"from the waist up, to a face that fills half the height of the frame\"), what leaves or " +
-			"enters the frame on the way, and let it run through most of the shot. Name an amplitude that fits: small is " +
-			"hardly visible, medium changes the framing by one size (medium shot to close-up), large by two. A move changes the whole picture, so " +
+			"framing it ends on by name (\"from a medium shot of the two of them, to a close-up of her face; by then the table and his " +
+			"hands have left the frame below\"), say what leaves or enters the frame on the way, start it in " +
+			"the first second and let it arrive only in the last half second, without a stop on the way. Name the amplitude: a " +
+			"push in or pull back the text asks for has large amplitude, even when it is slow or gentle, and only one it calls " +
+			"slight has less; medium shows as a modest change, small is hardly visible. In a push in things leave the frame, in " +
+			"a pull back new things enter at its edges and nothing leaves. Whatever the text names as the end of the move " +
+			"(\"to her and the box\") is still whole inside the frame at the end: say where in the frame it is then. A move changes the whole picture, so " +
 			"never write beside it that the frame, the background or the drawing stays still or fixed: only a subject can " +
 			"hold its pose while the camera moves.",
 		"- Describe a subject's appearance once, and only what this framing shows. After that use its label or a few words; " +
@@ -201,7 +209,13 @@ var (
 		`zoom|crane|orbit|follow|glid|slid|drift|ris|descend|mov|widen|tighten|arc|travel|truck|sweep|swoop)(?:s|es|ing|ed)?\b`)
 	// the official guide's words for a move; H3 renders a small one as almost none
 	tinyMoveRE = regexp.MustCompile(`(?i)\bcamera\b[^.]{0,60}\b(?:small|slight|tiny|minimal) amplitude`)
-	wishTinyRE = regexp.MustCompile(`轻微|微微|略微|稍微|小幅|(?i:\b(?:slight(?:ly)?|subtle|subtly|barely|ligeramente|leve)\b)`)
+	// a push or pull without an amplitude comes out weak, or only starts near the end
+	wishPushRE = regexp.MustCompile(`推近|推进|推向|推到|推镜|拉远|拉开|拉到|拉镜|(?i:\b(?:push(?:es)?[- ]in|pull(?:s)?[- ](?:back|out)|acerca(?:rse)?|aleja(?:rse)?)\b)`)
+	pushRE     = regexp.MustCompile(`(?i)\b(?:push|pull|zoom|doll(?:y|ie))(?:s|es|ing|ed|d)?\b`)
+	// tested side by side: a requested push in at medium amplitude comes out as a modest change
+	mediumPushRE = regexp.MustCompile(`(?i)\b(?:push|pull)(?:s|es|ing|ed)?\b[^.]{0,80}\b(?:medium|moderate) amplitude`)
+	amplitudeRE  = regexp.MustCompile(`(?i)\bamplitude\b`)
+	wishTinyRE   = regexp.MustCompile(`轻微|微微|略微|稍微|小幅|(?i:\b(?:slight(?:ly)?|subtle|subtly|barely|ligeramente|leve)\b)`)
 	// "the rest of the drawing stays still": beside a move it wins, and the camera barely moves
 	frozenRE = regexp.MustCompile(`(?i)\b(?:frame|framing|background|drawing|picture|image|composition|scenery|set|room|camera|` +
 		`everything else)\b(?: \w+){0,2} (?:stays?|remains?|holds?|is kept|keeps?|is) (?:completely |perfectly |entirely |absolutely )?` +
@@ -221,8 +235,14 @@ func cameraProblems(text, wish string) []string {
 	if m := tinyMoveRE.FindString(body); m != "" && wishMoveRE.MatchString(wish) && !wishTinyRE.MatchString(wish) {
 		return []string{"要求的运镜写得太小，画面上看不出来（the text asks for this camera move: give it medium or large amplitude）"}
 	}
+	if wishPushRE.MatchString(wish) && !wishTinyRE.MatchString(wish) && mediumPushRE.MatchString(body) {
+		return []string{"要求的推拉幅度写得不够（the text asks for this push or pull: give it large amplitude）"}
+	}
 	if m := frozenRE.FindString(body); moves && m != "" {
 		return []string{fmt.Sprintf("写了运镜，又说画面不动（the camera moves, so do not write %q）", m)}
+	}
+	if wishPushRE.MatchString(wish) && pushRE.MatchString(body) && !wishTinyRE.MatchString(wish) && !amplitudeRE.MatchString(body) {
+		return []string{"没有写运镜的幅度（say how far the camera move goes: medium or large amplitude）"}
 	}
 	return nil
 }

@@ -125,7 +125,7 @@ func CheckPair(checkpoint, lora string) string {
 // SlotText says what each slot is used for.
 var SlotText = map[string]string{
 	"fl2va":  "文生视频、图生视频、首尾帧、续拍、配音、不带参考图的出图",
-	"ref2va": "全能参考、动作迁移、导演台、带参考图的出图",
+	"ref2va": "全能参考、分镜草稿、动作迁移、导演台、带参考图的出图",
 	"image":  "出图（不选就跟着上面两栏走）",
 	"swap":   "视频换人", "vedit": "视频编辑",
 }
@@ -135,7 +135,7 @@ var slotRecipes = []struct {
 	recipes []string
 }{
 	{"fl2va", []string{"t2v", "i2v", "fl2v", "extend", "dub"}},
-	{"ref2va", []string{"ref", "motion"}},
+	{"ref2va", []string{"ref", "board", "motion"}},
 	{"swap", []string{"swap"}},
 	{"vedit", []string{"vedit"}},
 	{"image", []string{"imgedit", "inpaint"}}, // 改图 / 局部重绘 need the image model (出图 can fall back to the video ones)

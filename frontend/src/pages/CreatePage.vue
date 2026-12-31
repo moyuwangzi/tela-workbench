@@ -40,7 +40,7 @@ const TYPE_TEXT: Record<string, string> = { image: t("图片"), video: t("视频
 function blank(r: Recipe): Draft {
   return { recipe: r.id, inputs: {}, idea: "", prompt: "", problems: null,
     aspect: r.slots.some((s) => s.type !== "audio") ? "auto" : "9:16", quality: "standard",
-    seconds: 5, sound: r.sound_options ? "keep" : "generate", count: 1,
+    seconds: r.id === "board" ? 10 : 5, sound: r.sound_options ? "keep" : "generate", count: 1,
     seed: "", steps: "", cfg: "", negative: "", video_start: 0, finish: "none", upscale: savedScale() };
 }
 const refsOf = (inputs: Record<string, Media[]>) =>
