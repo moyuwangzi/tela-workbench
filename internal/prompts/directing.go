@@ -112,14 +112,16 @@ func FilmStyle(doc *model.Project) string {
 // ------------------------------------------------------------------ dialogue
 
 var (
-	speakerRE = regexp.MustCompile(`^[^:：“"「]{1,24}[:：]\s*`)
-	asideRE   = regexp.MustCompile(`（[^）]*）|\([^)]*\)`)
+	speakerRE = regexp.MustCompile(`^[^:：，。！？、…,.!?“”"「」（）()]{0,24}\pL[^:：，。！？、…,.!?“”"「」（）()]{0,24}(?:（[^）]*）|\([^)]*\))?\s*[:：]\s*`)
+	// the next speaker on the same line: "姐（电话）：… 弟：…"
+	nextSpeakerRE = regexp.MustCompile(`\s+([^\s:：，。！？、…,.!?“”"「」（）()]*\pL[^\s:：，。！？、…,.!?“”"「」（）()]*\s?(?:（[^）]*）|\([^)]*\))?[:：])`)
+	asideRE       = regexp.MustCompile(`（[^）]*）|\([^)]*\)`)
 )
 
 // spokenLines are the words said in a shot's 台词 field: one line each, without the speaker's name and asides.
 func spokenLines(dialogue string) []string {
 	var out []string
-	for _, l := range strings.Split(dialogue, "\n") {
+	for _, l := range strings.Split(nextSpeakerRE.ReplaceAllString(dialogue, "\n$1"), "\n") {
 		l = asideRE.ReplaceAllString(speakerRE.ReplaceAllString(strings.TrimSpace(l), ""), "")
 		if letters(l) != "" {
 			out = append(out, strings.TrimSpace(l))

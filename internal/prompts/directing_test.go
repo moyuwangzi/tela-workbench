@@ -77,6 +77,20 @@ func TestDirectedWithoutLook(t *testing.T) {
 	}
 }
 
+func TestSpokenLines(t *testing.T) {
+	for in, want := range map[string]string{
+		"姐（电话）：反正你一天到晚，家门都不出一下。 弟：不是，我这叫居家办公……": "反正你一天到晚，家门都不出一下。|不是，我这叫居家办公……",
+		"小雨: 停了。\n\n阿明（小声）：走吧":                  "停了。|走吧",
+		"Ann: Hi there. Tom (off): Hello!":      "Hi there.|Hello!",
+		"没有名字的一句话，10:30 见":                      "没有名字的一句话，10:30 见",
+		"":                                      "",
+	} {
+		if got := strings.Join(spokenLines(in), "|"); got != want {
+			t.Errorf("%q: %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestDirectedSplit(t *testing.T) {
 	w, fake := directed(t)
 	doc := &model.Project{Skill: "live-cinema"}
