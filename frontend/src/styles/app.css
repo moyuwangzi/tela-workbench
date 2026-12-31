@@ -982,3 +982,20 @@ label.check input[type="checkbox"] { width: 16px; height: 16px; accent-color: va
 .tela-new { color: var(--marker); }
 .cmd-row { display: flex; gap: 8px; align-items: center; }
 .update-panel code.cmd { white-space: normal; overflow-wrap: anywhere; flex: 1; min-width: 0; padding: 6px 8px; }
+
+/* ------------------------------------------------- the rail on a low window: closer together, then it scrolls */
+@media (min-width: 761px) {
+  .rail { min-height: 0; overflow: hidden auto; scrollbar-width: none; }
+  .rail > * { flex: none; }
+}
+@media (min-width: 761px) and (max-height: 940px) {
+  .rail { gap: 2px; padding: 12px 10px 8px; }
+  .rail .brand { margin-bottom: 8px; }
+  .rail a[data-route] { padding: 7px 0 6px; gap: 3px; }
+  .rail-foot { gap: 2px; padding-top: 8px; }
+  .rail-foot > * { padding: 6px 0; gap: 3px; }
+}
+@media (min-width: 761px) and (max-height: 800px) {
+  .rail a[data-route] { padding: 4px 0 3px; gap: 2px; }
+  .rail-foot :is(.theme, .lang, .github) span { display: none; }
+}
