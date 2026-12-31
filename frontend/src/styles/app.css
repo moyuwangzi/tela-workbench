@@ -791,10 +791,11 @@ code { font: 12.5px var(--mono); background: var(--well); padding: 1px 5px; bord
 .shot.drop-after::after, .cell.drop-after::after, .entry-item.drop-after::after { right: 0; z-index: 3; }
 
 /* 导演台: 分辨率 beside 整片画风 (not .style-row: that is the settings page LoRA list) */
-.look-row { display: flex; gap: 12px; align-items: stretch; }
+.look-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: stretch; }
 .field.res { flex: none; }
-.look-row .look { flex: 0 1 190px; min-width: 0; }
-.look-row .look-more { flex: 1; min-width: 0; }
+.look-row .look { flex: 1 1 150px; max-width: 220px; }
+.look-row .look select { flex: 1; }
+.look-row .look-more { flex: 3 1 240px; min-width: 0; }
 .look-about { margin: 6px 0 0; }
 .res-box { flex: 1; display: flex; align-items: center; gap: 8px; padding: 0 12px; min-height: 36px;
   white-space: nowrap; border: 1px solid var(--rule-soft); border-radius: var(--radius-s); background: var(--deck);
