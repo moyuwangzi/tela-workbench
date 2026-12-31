@@ -587,7 +587,6 @@
 "引擎状态": "Engine status",
 "引用了不存在的素材 {0}": "Refers to media that doesn't exist: {0}",
 "强度：0 = 不起作用，1 = 训练时的强度": "Strength: 0 = no effect, 1 = as trained",
-"当前版本": "This version",
 "往后接多长": "How much to add",
 "必需：文本编码器、视频和音频 VAE": "Required: text encoder, video and audio VAEs",
 "必须保持的特征：形状、颜色、材质、上面的文字…": "What must stay the same: shape, colour, material, any writing on it…",
@@ -1217,7 +1216,6 @@
 "comfy 必填": "comfy is required",
 "tela 有新版本 {v}": "tela {v} is available",
 "没读到版本": "version unknown",
-"等任务做完、在「渲染引擎」里停止引擎，再在终端里运行这条命令；装好后点「检查更新」，下一个任务就用新版本：": "Wait for the jobs to finish, stop the engine under “Render engine”, then run this command in a terminal; once installed, click “Check for updates” and the next job uses the new version:",
 "装了出图模型 {0}，但出图栏还没选：改图用不了": "The image model {0} is installed but the image slot is empty: image editing cannot run",
 "出图栏还没选：改图用不了": "The image slot is empty: image editing cannot run",
 "原生高清出图、改图（MiniMax-H3-Image）": "Native high-res images and image editing (MiniMax-H3-Image)",
@@ -1669,5 +1667,8 @@
 "这个接口不接受思考强度，已改用它自己的默认": "This API does not accept a thinking effort; its own default is used",
 "AI 的思考过程用完了输出长度上限，正文没写出来：把「AI 思考强度」调低，或在设置里把「最大输出长度」调大": "The AI's thinking used up the output limit before it wrote the answer. Lower “AI thinking effort”, or raise “Max output length” in Settings.",
 "默认打开。跳过不重要的注意力计算，视频越长越省时间：1344×768 实测，3 秒的快约 1.15 倍，8 秒以上的快约 1.4 倍，构图、动作和人物与不开时基本一样，细节略有不同。单个任务可以在「高级设置」里开关、调保留比例。": "On by default. Skips attention that matters little; the longer the video, the more time it saves: measured at 1344×768, about 1.15× faster at 3 s and 1.4× from 8 s, with practically the same framing, motion and characters and slightly different detail. A single job can switch it and set the share kept under “Advanced settings”.",
-"默认关闭。参考图只在第一步算一次，后面重复用，画面几乎不变：4.5 秒、3 张参考图的镜头实测再快约 8%，视频越短、参考图越多越明显。只用在带参考图的视频上，结构控制不用。": "Off by default. Reference pictures are worked out once, on the first step, then reused, with almost no change to the picture: about 8% faster on a 4.5 s shot with 3 references; the shorter the video and the more references, the bigger the gain. Only for videos with reference pictures, not for structure control."
+"默认关闭。参考图只在第一步算一次，后面重复用，画面几乎不变：4.5 秒、3 张参考图的镜头实测再快约 8%，视频越短、参考图越多越明显。只用在带参考图的视频上，结构控制不用。": "Off by default. Reference pictures are worked out once, on the first step, then reused, with almost no change to the picture: about 8% faster on a 4.5 s shot with 3 references; the shorter the video and the more references, the bigger the gain. Only for videos with reference pictures, not for structure control.",
+"更新 tela 引擎：等任务做完、在「渲染引擎」里停止引擎，再在终端里运行这条命令；装好后点「检查更新」，下一个任务就用新版本：": "Updating the tela engine: wait for the jobs to finish, stop the engine under “Render engine”, then run this command in a terminal; once installed, click “Check for updates” and the next job uses the new version:",
+"在 GitHub 上打开 {v}": "Open {v} on GitHub",
+"tela UI": "tela UI"
 }

@@ -9,6 +9,7 @@ import { loadUpdate, updateInfo } from "./lib/update";
 import { closeDialog, openDialogs } from "./lib/dialogs";
 import { LANG, LANGS, setLang, t } from "./lib/i18n";
 import { popMenu } from "./lib/popmenu";
+import { GITHUB_MARK, REPO } from "./lib/repos";
 import { toast, toasts } from "./lib/toast";
 import type { Status } from "./lib/types";
 import { useJobs } from "./stores/jobs";
@@ -136,6 +137,9 @@ onBeforeUnmount(() => {
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.8 5.6 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.6-3.8-9S9.4 5.6 12 3z"/></svg>
           <span>{{ SHORT[LANG] }}</span>
         </button>
+        <a class="github" :href="REPO" target="_blank" rel="noopener" :title="t('在 GitHub 上打开 {v}', { v: 'tela-workbench' })">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path :d="GITHUB_MARK" /></svg><span>GitHub</span>
+        </a>
         <button :class="['tally', tally.cls]" type="button" :title="tally.title" @click="$router.push('/settings')">
           <i></i><span>{{ tally.text }}</span>
         </button>

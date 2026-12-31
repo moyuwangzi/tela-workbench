@@ -91,6 +91,11 @@ a { color: inherit; }
 .lang:hover, .tally:hover, .lang[aria-expanded="true"] { background: var(--hover); color: var(--paper); }
 .lang svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .lang span { font-weight: 600; letter-spacing: .02em; }
+.github { display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 9px 0; font-size: 11.5px; color: var(--dim);
+  text-decoration: none; border-radius: var(--radius-m); }
+.github svg { width: 20px; height: 20px; fill: currentColor; transition: transform .25s cubic-bezier(.3, 1.6, .5, 1); }
+.github:hover { background: var(--hover); color: var(--paper); }
+.github:hover svg { transform: scale(1.12) rotate(-8deg); }
 .tally i { width: 11px; height: 11px; border-radius: 50%; background: var(--faint); }
 .tally.ready i { background: var(--ready); box-shadow: 0 0 10px rgba(91,209,139,.55); }
 .tally.live i { background: var(--live); box-shadow: 0 0 12px rgba(255,107,94,.7); }
@@ -651,7 +656,7 @@ code { font: 12.5px var(--mono); background: var(--well); padding: 1px 5px; bord
 @media (max-width: 760px) {
   .shell { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) auto; }
   .rail { overflow-x: auto; justify-content: flex-start !important; gap: 2px; }
-  .rail a[data-route], .lang, .tally { flex: none; min-width: 58px; }
+  .rail a[data-route], .lang, .github, .tally { flex: none; min-width: 58px; }
   .page-head .seg { max-width: 100%; overflow-x: auto; flex-wrap: nowrap; }
   .page-foot { margin: auto -16px -16px; padding: 10px 16px; flex-wrap: wrap; }
   .rail { flex-direction: row; order: 2; padding: 4px; justify-content: space-around; border-right: 0;
@@ -959,6 +964,14 @@ label.check input[type="checkbox"] { width: 16px; height: 16px; accent-color: va
 .update-panel h2 { margin: 0; }
 .update-line { margin: 0; display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
 .update-ok { color: var(--ok); font-size: 12.5px; }
+/* the two programs, one row each: name, version, state in shared columns */
+.versions { display: grid; grid-template-columns: max-content max-content minmax(0, 1fr); gap: 8px 16px; align-items: baseline; }
+.repo-link { display: grid; align-items: center; overflow: hidden; color: var(--paper); text-decoration: none; line-height: 22px; border-radius: 4px; }
+.repo-link > * { grid-area: 1 / 1; transition: transform .28s cubic-bezier(.3, 1.4, .5, 1), opacity .18s; }
+.repo-name { text-decoration: underline dotted var(--faint); text-underline-offset: 4px; }
+.repo-link svg { width: 18px; height: 18px; fill: currentColor; opacity: 0; transform: translateY(100%) rotate(-40deg); }
+.repo-link:is(:hover, :focus-visible) .repo-name { opacity: 0; transform: translateY(-100%); }
+.repo-link:is(:hover, :focus-visible) svg { opacity: 1; transform: none; }
 .update-new { display: grid; gap: 8px; border: 1px solid color-mix(in srgb, var(--marker) 40%, var(--rule-soft)); border-radius: var(--radius-m);
   padding: 12px 14px; background: var(--marker-soft); }
 .update-notes { margin: 0; max-height: 240px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 12.5px;
