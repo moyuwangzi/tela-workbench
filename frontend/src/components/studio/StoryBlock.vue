@@ -3,6 +3,7 @@
 import { computed, onMounted, ref } from "vue";
 import BusyButton from "../BusyButton.vue";
 import SplitPreview from "./SplitPreview.vue";
+import StoryBoard from "./StoryBoard.vue";
 import { useStudio } from "../../composables/studio";
 import { api, errText, runTask } from "../../lib/api";
 import { openDialog } from "../../lib/dialogs";
@@ -35,12 +36,12 @@ async function pickNow(label: (x: string) => void) {
 async function split(label: (x: string) => void) {
   if (!doc.story.trim()) { toast(t("先写几句故事"), true); return; }
   await s.flush();
-  const res = await runTask<{ shots: Shot[]; logline?: string; skill?: string; skill_why?: string }>(api(`api/projects/${s.pid}/split`,
-    { body: { story: doc.story, total: +total.value, count: count.value === "" ? null : +count.value } }),
+  const res = await runTask<{ shots: Shot[]; logline?: string; panels?: number; skill?: string; skill_why?: string }>(api(`api/projects/${s.pid}/split`,
+    { body: { story: doc.story, total: +total.value, count: doc.board || count.value === "" ? null : +count.value } }),
     (secs) => label(t("AI 正在拆… {v} 秒", { v: Math.round(secs) })));
   if (res.skill && doc.skill === "auto") { doc.skill = res.skill; doc.skill_why = res.skill_why || ""; }
   const shots: Shot[] = res.shots.map((x) => ({ ...x, refs: x.refs || [], id: uid(), prompt: "", chosen: null }));
-  const mode = await openDialog<"append" | "replace">(SplitPreview, { shots, logline: res.logline, existing: doc.shots.length,
+  const mode = await openDialog<"append" | "replace">(SplitPreview, { shots, logline: res.logline, panels: res.panels, existing: doc.shots.length,
     who: (x: Shot) => [...x.cards.map((id) => (s.cardById(id) || { name: "" }).name),
       ...(x.refs || []).map((r) => (s.entryOf(r.id)[1] || { name: "" }).name)].filter(Boolean).join(t("、")) });
   if (!mode) return;
@@ -55,10 +56,14 @@ async function split(label: (x: string) => void) {
   <div class="block">
     <div class="block-head"><h2>{{ t("故事") }}</h2></div>
     <div class="story">
-      <textarea v-model="doc.story" rows="3" :placeholder="t('用几句话讲这个故事：谁、想要什么、发生了什么、结果怎样。')"></textarea>
+      <div class="story-text">
+        <textarea v-model="doc.story" rows="3" :placeholder="t('用几句话讲这个故事：谁、想要什么、发生了什么、结果怎样。')"></textarea>
+        <StoryBoard />
+      </div>
       <div class="side">
         <div class="field"><label>{{ t("总时长（秒）") }}</label><input v-model.number="total" type="number" min="4" max="180" :aria-label="t('总时长（秒）')" /></div>
-        <div class="field"><label>{{ t("镜头数") }}</label><input v-model.number="count" type="number" min="1" max="24" :placeholder="t('自动')" :aria-label="t('镜头数')" /></div>
+        <div class="field"><label>{{ t("镜头数") }}</label><input v-if="doc.board" disabled :value="t('按草稿的格数')" :aria-label="t('镜头数')" />
+          <input v-else v-model.number="count" type="number" min="1" max="24" :placeholder="t('自动')" :aria-label="t('镜头数')" /></div>
         <BusyButton class="btn go" :busy-label="t('AI 正在拆…')" :run="split">{{ t("AI 拆分镜") }}</BusyButton>
       </div>
     </div>

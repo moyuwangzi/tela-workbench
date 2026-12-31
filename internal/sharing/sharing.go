@@ -250,6 +250,9 @@ func (s *Service) Export(pid string, everything bool) ([]zipstream.Entry, string
 			refList = append(refList, k.Src)
 		}
 	}
+	if doc.Board != "" {
+		refList = append(refList, doc.Board)
+	}
 	mediaMap := map[string]string{} // old ref -> path inside the zip
 	var mediaOrder []string
 	files := map[string]string{}
@@ -845,6 +848,7 @@ func (im *importer) run(zr *zip.Reader) error {
 			save[k] = v
 		}
 	}
+	save["board"] = refMap[str(doc["board"])]
 	music, _ := doc["music"].(map[string]any)
 	if music == nil {
 		music = map[string]any{}

@@ -20,6 +20,7 @@ type Project struct {
 	Skill           string              `json:"skill"`     // the look it is made in (internal/skills), "" = none chosen, "auto" = the AI still has to choose
 	SkillWhy        string              `json:"skill_why"` // why the AI chose it, "" when the user did
 	Story           string              `json:"story"`
+	Board           string              `json:"board"` // the sketched storyboard (分镜草稿) AI 拆分镜 follows, one panel per shot
 	Logline         string              `json:"logline"`
 	Cards           []Card              `json:"cards"`
 	Shots           []Shot              `json:"shots"`

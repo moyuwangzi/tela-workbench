@@ -78,7 +78,7 @@ load();
   <section class="panel">
     <template v-if="d">
       <h2>{{ t("下载模型") }}</h2>
-      <p class="hint" style="margin: 0">{{ t("引擎不会自己下载模型。贴一个链接，工作台把文件下到模型目录 {dir} 里对应的文件夹，下完在上面的「模型搭配」里就能选。", { dir: d.root }) }}</p>
+      <p class="hint" style="margin: 0">{{ t("引擎不会自己下载模型。贴一个链接，工作台把文件下到模型目录 {dir} 里对应的文件夹，下完在上面的「渲染引擎」里就能选。", { dir: d.root }) }}</p>
       <div v-if="d.comfy" class="dl-target">
         <span class="label">{{ t("下载到") }}</span>
         <Seg :model-value="d.to_comfy ? 'comfy' : 'main'" :label="t('下载到')"

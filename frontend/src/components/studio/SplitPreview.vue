@@ -7,7 +7,7 @@ import { t } from "../../lib/i18n";
 import type { Shot } from "../../lib/types";
 
 // dialogs live outside the studio's component tree: who appears comes in as a function
-defineProps<{ shots: Shot[]; logline?: string; existing: number; who: (x: Shot) => string }>();
+defineProps<{ shots: Shot[]; logline?: string; panels?: number; existing: number; who: (x: Shot) => string }>();
 const emit = defineEmits<{ done: [mode?: "append" | "replace"] }>();
 </script>
 
@@ -17,6 +17,7 @@ const emit = defineEmits<{ done: [mode?: "append" | "replace"] }>();
       <button v-if="existing" class="btn" @click="emit('done', 'append')">{{ t("加到后面") }}</button>
       <button class="btn go" @click="emit('done', 'replace')">{{ existing ? t("替换现有镜头") : t("用这套分镜") }}</button>
     </template>
+    <p v-if="panels && panels !== shots.length" class="hint warn">{{ t("草稿有 {n} 格，AI 拆成了 {m} 个镜头，对照一下哪格对不上，或者再拆一次。", { n: panels, m: shots.length }) }}</p>
     <p v-if="logline" class="logline">{{ logline }}</p>
     <ol style="margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px">
       <li v-for="(x, i) in shots" :key="x.id">

@@ -63,7 +63,7 @@ type SplitShot struct {
 	Link     string          `json:"link"`
 }
 
-// SplitStory has the AI break a story into shots.
+// SplitStory has the AI break a story into shots; with a sketched storyboard (doc.Board) into one shot per panel.
 func (w *Writer) SplitStory(ctx context.Context, doc *model.Project, story string, total float64, count int) (map[string]any, error) {
 	lib, err := w.library()
 	if err != nil {
@@ -79,24 +79,47 @@ func (w *Writer) SplitStory(ctx context.Context, doc *model.Project, story strin
 	}
 	user := "Story idea:\n" + strings.TrimSpace(story) + "\n\nVisual style for the whole film: " + style +
 		"\nAvailable cards:\n" + w.cardsBrief(doc, lib) + "\n\nTotal duration: about " + strconv.FormatFloat(math.RoundToEven(total), 'f', 0, 64) + " seconds."
-	if count > 0 {
+	var images []string
+	panels := 0
+	if doc.Board != "" {
+		path, err := w.Planner.Refs.Resolve(doc.Board)
+		if err != nil {
+			return nil, err
+		}
+		images = []string{path}
+		read, err := w.boardPanels(ctx, user, images, nil, maxFilmPanels)
+		if err != nil {
+			return nil, err
+		}
+		panels = len(read)
+		system += boardSplit(panels)
+		user += panelList(read, "Panel %[1]d = shot %[1]d")
+	} else if count > 0 {
 		user += fmt.Sprintf(" Use exactly %d shots.", count)
 	}
 	temp := 0.8
-	answer, err := w.chat(ctx, system, user, nil, &temp)
-	if err != nil {
-		return nil, err
-	}
-	data, err := extractJSON(answer)
-	if err != nil {
-		return nil, err
-	}
-	obj, isObj := data.(map[string]any)
+	var obj map[string]any
+	var isObj bool
 	var shots []any
-	if isObj {
-		shots, _ = obj["shots"].([]any)
-	} else {
-		shots, _ = data.([]any)
+	for ask := user; ; {
+		answer, err := w.chat(ctx, system, ask, images, &temp)
+		if err != nil {
+			return nil, err
+		}
+		data, err := extractJSON(answer)
+		if err != nil {
+			return nil, err
+		}
+		if obj, isObj = data.(map[string]any); isObj {
+			shots, _ = obj["shots"].([]any)
+		} else {
+			shots, _ = data.([]any)
+		}
+		if panels == 0 || len(shots) == panels || ask != user {
+			break
+		}
+		ask = user + fmt.Sprintf("\n\nYour previous answer had %s for %s. Answer again with one shot for every panel, in order.",
+			plural(len(shots), "shot"), plural(panels, "panel"))
 	}
 	if len(shots) == 0 {
 		return nil, llm.Error("AI 没有给出分镜，再试一次")
@@ -161,7 +184,11 @@ func (w *Writer) SplitStory(ctx context.Context, doc *model.Project, story strin
 	if isObj {
 		logline = pyStr(obj["logline"])
 	}
-	return map[string]any{"logline": logline, "shots": out}, nil
+	res := map[string]any{"logline": logline, "shots": out}
+	if panels > 0 {
+		res["panels"] = panels // the page says so when the AI still missed one
+	}
+	return res, nil
 }
 
 // nextShot is the shot after this one in the film (nil at the end).

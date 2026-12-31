@@ -2,12 +2,15 @@ package prompts
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
+	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
+	"github.com/moyuwangzi/tela-workbench/internal/refs"
 	"github.com/moyuwangzi/tela-workbench/internal/skills"
 )
 
@@ -89,5 +92,42 @@ func TestBoardPrompt(t *testing.T) {
 	fake.answers = []string{many}
 	if _, err := w.boardPrompt(context.Background(), "x", "x", mats, images, tags, 20, "generate"); err == nil {
 		t.Error("ten panels passed")
+	}
+}
+
+// 导演台: with a sketched storyboard the story is split into one shot per panel, and asked again once when a
+// panel is missing.
+func TestSplitByBoard(t *testing.T) {
+	w, fake := directed(t)
+	up := t.TempDir()
+	os.WriteFile(filepath.Join(up, "0123456789abcdef.png"), []byte("x"), 0o644)
+	w.Planner = recipes.Planner{Refs: refs.Roots{Uploads: up}}
+	doc := &model.Project{Skill: "live-cinema", Board: "u:0123456789abcdef.png"}
+	panels := `{"panels": [{"framing": "low wide view", "placement": "legs left"}, {"framing": "close-up", "action": "a hand"}]}`
+	one := `{"logline":"x","shots":[{"title":"a","seconds":3,"text":"低机位全景","cards":[],"link":"cut"}]}`
+	two := `{"logline":"x","shots":[{"title":"a","seconds":3,"text":"低机位全景","cards":[]},{"title":"b","seconds":3,"text":"特写","cards":[],"link":"cut"}]}`
+	for _, c := range []struct {
+		answers      []string
+		calls, shots int
+	}{{[]string{panels, two}, 2, 2}, {[]string{panels, one, two}, 3, 2}, {[]string{panels, one, one}, 3, 1}} {
+		fake.calls, fake.answers = nil, c.answers
+		res, err := w.SplitStory(context.Background(), doc, "她撑伞走来", 6, 5)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := res["shots"].([]SplitShot); len(got) != c.shots || len(fake.calls) != c.calls || res["panels"] != 2 {
+			t.Errorf("%d shots in %d calls, panels %v", len(got), len(fake.calls), res["panels"])
+		}
+	}
+	system, user := fake.calls[1]["system"].(string), fmt.Sprint(fake.calls[1]["parts"])
+	if !strings.Contains(system, "plan exactly 2 shots") || !strings.Contains(user, "Panel 1 = shot 1; framing: low wide view") || strings.Contains(user, "exactly 5 shots") {
+		t.Errorf("system …%s\nuser %s", system[len(system)-300:], user)
+	}
+	if read := fmt.Sprint(fake.calls[0]["parts"]); !strings.Contains(read, "她撑伞走来") {
+		t.Errorf("the drawing is read without the story: %s", read)
+	}
+	doc.Board = "u:ffffffffffffffff.png"
+	if _, err := w.SplitStory(context.Background(), doc, "x", 6, 0); err == nil {
+		t.Error("a drawing that is gone passed")
 	}
 }

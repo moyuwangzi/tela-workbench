@@ -317,6 +317,13 @@ func (s Service) Save(pid string, doc map[string]any) (*model.Project, error) {
 		out.Music.Card = model.OptStr(c)
 	}
 	out.Style, out.Story, out.Logline = str(doc["style"], 1000), str(doc["story"], 4000), str(doc["logline"], 600)
+	if v, ok := doc["board"].(string); ok { // a drawing deleted since drops out, like a keyframe
+		if out.Board = str(v, 200); out.Board != "" {
+			if path, err := s.Refs.Resolve(out.Board); err != nil || media.KindOf(path) != "image" {
+				out.Board = ""
+			}
+		}
+	}
 	if v, ok := doc["skill"].(string); ok { // one this version does not have is dropped
 		s, _ := skills.Get(v)
 		if out.Skill = s.ID; v == skills.Auto {

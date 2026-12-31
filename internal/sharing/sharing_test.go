@@ -84,7 +84,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 	if err := s.DB.InsertJob(take); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Director.Save(doc.ID, map[string]any{"title": "短片", "rev": doc.Rev,
+	if _, err := s.Director.Save(doc.ID, map[string]any{"title": "短片", "rev": doc.Rev, "board": ref,
 		"cards": []any{map[string]any{"id": "c1", "type": "image", "src": ref, "name": "Look", "role": "style"}},
 		"cast":  map[string]any{"actor": []any{"a1"}},
 		"shots": []any{map[string]any{"id": "s1", "seconds": 4, "text": "t", "chosen": take.ID,
@@ -125,7 +125,7 @@ func TestExportImportRoundTrip(t *testing.T) {
 	if len(lib["actor"]) != 1 { // the identical actor is reused, not copied
 		t.Errorf("library has %d actors", len(lib["actor"]))
 	}
-	if got.Cast["actor"][0] != "a1" || got.Shots[0].Refs[0].ID != "a1" || got.Shots[0].Refs[0].Items[0] != "i1" || got.Cards[0].Src != ref {
+	if got.Cast["actor"][0] != "a1" || got.Shots[0].Refs[0].ID != "a1" || got.Shots[0].Refs[0].Items[0] != "i1" || got.Cards[0].Src != ref || got.Board != ref {
 		t.Errorf("references not mapped: %+v", got)
 	}
 	if k := got.Shots[0].Keys; len(k) != 2 || k[0].Src != ref || k[1].Pos != "mid" || k[1].At != 2 {

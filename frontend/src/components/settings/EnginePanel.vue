@@ -99,20 +99,6 @@ const imageNote = (file: string) => {
     : isIdeo(forms.image.ckpt) ? t("给 Ideogram 4.6 训练的") : t("不确定是给哪个模型训练的，先用一张草稿试");
 };
 
-// ---------------------------------------------------------------- presets
-const pick = (list: string[], ...words: string[]) => list.find((c) => words.every((w) => c.toLowerCase().includes(w))) || null;
-function preset(label: string, map: Record<string, [string | null | undefined, string | null]>) {
-  for (const [slot, [c, l]] of Object.entries(map)) {
-    if (!c) { toast(t("模型目录里没有找到需要的文件"), true); return; }
-    forms[slot].ckpt = c;
-    forms[slot].lora = l || "none";
-  }
-  toast(t("已填好「{label}」，点保存生效", { label }));
-}
-const fusedMap = () => { const f = pick(ck.value, "eros") || ck.value.find((c) => role(c) === "all"); return { fl2va: [f, "none"], ref2va: [f, "none"] } as Record<string, [string | undefined, string]>; };
-const officialMap = () => ({ fl2va: [pick(ck.value, "fl2va"), pick(lo.value, "pika", "fl2va")],
-  ref2va: [pick(ck.value, "ref2va"), pick(lo.value, "pika", "ref2va")] }) as Record<string, [string | null, string | null]>;
-
 async function save() {
   const visible = ["fl2va", "ref2va", ...(forms.image.ckpt ? ["image"] : [])];
   if (visible.some((s) => Number.isNaN(readSteps(forms[s].steps)))) {
@@ -157,18 +143,6 @@ await load();
           <span v-if="!idle.has" class="warn">{{ t("要 tela {v}", { v: idle.needs }) }}</span>
           <span v-else-if="idleLater" class="warn">{{ t("引擎下次启动时生效，想马上生效就点「重启」。") }}</span></p></div>
       <More :summary="t('释放显存和停止引擎有什么区别？')">{{ t("引擎运行时会占用约 21 GB 显存。暂时把显卡让给别的程序时点「释放显存」（下次生成自动重新加载，第一条多等约 1 分钟），长时间不用就停止引擎。引擎停着时提交任务，会自动启动。") }}</More>
-
-      <h3>{{ t("模型搭配") }}</h3>
-      <div class="btn-row">
-        <button class="btn" @click="preset(t('全能融合'), fusedMap())">{{ t("全能融合") }}</button>
-        <button class="btn" @click="preset(t('MiniMax 官方分工'), officialMap())">{{ t("MiniMax 官方分工") }}</button>
-        <span class="hint">{{ e.about.same ? t("现在两栏用同一个模型") : t("现在两栏分开用两个模型") }}</span>
-      </div>
-      <More :summary="t('这两种搭配有什么区别？')">{{ t("全能融合：两栏都用 10Eros，一个模型包办所有玩法，从不切换。")
-        }}{{ t("MiniMax 官方分工：文生、图生、首尾帧用 FL2VA 基模，参考类用 Ref2VA 基模，各配同名的 Pika LoRA（6 步）。")
-        }}{{ t("换一类玩法时，第一条任务会先自动换模型：LoRA 一样（比如都不用 LoRA）只换权重，约 1 分钟；")
-        }}{{ t("LoRA 不一样要重启引擎，半分钟到 1 分半。连着做同一类不用等。")
-        }}{{ t("叠加的 LoRA 也只能在引擎启动时加载，所以改了它们，下一条任务会先重启引擎。") }}</More>
 
       <div v-for="[slot, title] in [['fl2va', t('FL2VA 栏')], ['ref2va', t('Ref2VA 栏')]]" :key="slot" class="engine-slot">
         <div class="engine-slot-head"><b>{{ title }}</b><span v-if="inUse(slot)" class="tag">{{ t("正在使用") }}</span></div>

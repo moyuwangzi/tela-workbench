@@ -193,6 +193,8 @@ export interface Project {
   /** why the AI chose it, "" when the user did */
   skill_why?: string;
   logline?: string;
+  /** the sketched storyboard (分镜草稿) AI 拆分镜 follows, "" = none */
+  board?: string;
   aspect: string;
   quality: string;
   sound: string;

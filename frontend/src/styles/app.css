@@ -482,6 +482,14 @@ details.adv[open] summary { margin-bottom: 12px; }
 .board { overflow: auto; padding: 22px 28px 44px; display: flex; flex-direction: column; gap: 22px; }
 .story { display: grid; grid-template-columns: 1fr 220px; gap: 12px; }
 .story textarea { min-height: 76px; }
+.story-text { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.story-text textarea { flex: 1; }
+.sketch { display: flex; align-items: center; gap: 12px; border-radius: var(--radius-s); }
+.sketch.over { outline: 2px dashed var(--marker); outline-offset: 4px; }
+.sketch .hint { margin: 0; flex: 1; min-width: 0; }
+.sketch .btn { flex: none; }
+.sketch-pic { position: relative; flex: none; width: 132px; }
+.sketch-pic .frame { height: 92px; }
 .story .side { display: flex; flex-direction: column; gap: 8px; }
 .logline { color: var(--dim); font-size: 13px; border-left: 2px solid var(--rule); padding-left: 10px; }
 

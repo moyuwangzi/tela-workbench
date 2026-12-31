@@ -242,6 +242,9 @@ func (s Service) Usage() (map[string]*Use, error) {
 			title = p.ID
 		}
 		names := found(p.Cards)
+		for n := range found(p.Board) {
+			names[n] = true
+		}
 		for _, sh := range p.Shots { // keyframes
 			for n := range found(sh.Keys) {
 				names[n] = true
