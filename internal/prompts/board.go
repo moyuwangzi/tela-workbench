@@ -89,8 +89,9 @@ func boardSplit(panels int) string {
 		"- The story decides what happens and what is said, the drawing decides framing and placement.\n" +
 		"- Give the camera a move only when the story or the panel asks for one; otherwise say that it stays still.\n" +
 		"- Use 'chain' only when two panels show the same framing with the action going on; every other panel is a 'cut'.\n" +
-		"- Every shot gets at least 2 seconds, more for a movement that has to be understood; when the total is too short for " +
-		"that, go over the total rather than drop a panel."
+		"- Here a shot may be as short as 2 seconds: 2 for a look or a detail, 3 or more for a movement that has to be understood. " +
+		"Add the seconds up before you answer: they make the requested total. Only when even 2 seconds each is more than the " +
+		"total, go over it rather than drop a panel."
 }
 
 func (w *Writer) boardPrompt(ctx context.Context, user, idea string, mats []recipes.Material, images, tags []string,
