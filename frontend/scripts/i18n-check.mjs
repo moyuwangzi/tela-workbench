@@ -52,6 +52,15 @@ export function recipeKeys(path = join(REPO, "internal/recipes/recipes.json")) {
   return keys;
 }
 
+/** the names and descriptions of the looks (internal/skills/builtin) */
+export function skillKeys(dir = join(REPO, "internal/skills/builtin")) {
+  const keys = new Map();
+  for (const f of files(dir, /\.md$/)) {
+    for (const m of readFileSync(f, "utf8").matchAll(/^(?:name|about): *(.+)$/gm)) keys.set(m[1].trim(), relative(REPO, f));
+  }
+  return keys;
+}
+
 const goUnquote = (body) => body.replace(/\\(x[0-9a-fA-F]{2}|u[0-9a-fA-F]{4}|.)/g, (_, e) =>
   e[0] === "x" || e[0] === "u" ? String.fromCharCode(parseInt(e.slice(1), 16)) : ({ n: "\n", t: "\t", r: "\r" })[e] ?? e);
 /** a Go format with each verb as a sample value, the way the browser receives it */
@@ -101,8 +110,8 @@ export function check(keys, dicts) {
 
 if (import.meta.url === `file://${process.argv[1]}`) {
   const dicts = Object.fromEntries(LANGS.map((l) => [l, JSON.parse(readFileSync(join(ROOT, `public/static/i18n/${l}.json`), "utf8"))]));
-  const page = usedKeys(), recipes = recipeKeys();
-  const problems = check(new Map([...page, ...recipes]), dicts);
+  const page = usedKeys(), recipes = recipeKeys(), skills = skillKeys();
+  const problems = check(new Map([...page, ...recipes, ...skills]), dicts);
   for (const p of problems) console.log(p);
   const known = matcher(dicts.en);
   const server = [...serverMessages()].filter(([s]) => !known(goSample(s)));

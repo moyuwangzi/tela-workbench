@@ -28,6 +28,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/llm"
 	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
+	"github.com/moyuwangzi/tela-workbench/internal/skills"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 )
 
@@ -70,6 +71,9 @@ type Writer struct {
 	Guides  string // var/prompt_guides
 	Derived string
 	Library func() (store.Library, error) // the shared actors / scenes / props
+	// Directing adds the directing rules, the film's look and their checks (directing.go). Off, the texts are
+	// the ones the parity tests recorded.
+	Directing bool
 }
 
 func (w *Writer) media() *media.Tools { return w.Planner.Media }
@@ -273,6 +277,19 @@ func (w *Writer) chat(ctx context.Context, system, user string, images []string,
 
 func (w *Writer) write(ctx context.Context, system, user string, images []string, format string, tags []string,
 	firstLine string, extra []string) (Result, error) {
+	return w.writeChecked(ctx, system, user, images, format, tags, firstLine, extra, nil)
+}
+
+// writeChecked asks for a prompt, checks it (more: checks besides the format) and lets the AI repair it once.
+func (w *Writer) writeChecked(ctx context.Context, system, user string, images []string, format string, tags []string,
+	firstLine string, extra []string, more func(string) []string) (Result, error) {
+	check := func(text string) []string {
+		problems := check(format, text, tags, firstLine, extra)
+		if more != nil && strings.TrimSpace(text) != "" {
+			problems = append(problems, more(text)...)
+		}
+		return problems
+	}
 	answer, err := w.chat(ctx, system, user, images, nil)
 	if err != nil {
 		return nil, err
@@ -284,7 +301,7 @@ func (w *Writer) write(ctx context.Context, system, user string, images []string
 			text = firstLine + "\n\n" + text[i:]
 		}
 	}
-	problems := check(format, text, tags, firstLine, extra)
+	problems := check(text)
 	retried := false
 	if len(problems) > 0 {
 		retried = true
@@ -295,7 +312,7 @@ func (w *Writer) write(ctx context.Context, system, user string, images []string
 			return nil, err
 		}
 		text = clean(format, answer)
-		problems = check(format, text, tags, firstLine, extra)
+		problems = check(text)
 	}
 	return Result{"prompt": text, "problems": problems, "retried": retried}, nil
 }
@@ -766,7 +783,13 @@ func (w *Writer) ForRecipe(ctx context.Context, recipeID, idea string, inputs ma
 	if rule := tx.SoundRules[sound]; rule != "" {
 		base = append(base, rule)
 	}
-	guided := func(fullRef bool) (string, error) { return w.withGuide(strings.Join(base, "\n"), fullRef) }
+	guided := func(fullRef bool) (string, error) {
+		rules := strings.Join(base, "\n")
+		if w.Directing && !r.Extend && !r.Dub && !r.Control && !r.GuideVideo {
+			rules += shotDirecting(seconds, fullRef, "", skills.Skill{})
+		}
+		return w.withGuide(rules, fullRef)
+	}
 
 	switch {
 	case r.Extend:

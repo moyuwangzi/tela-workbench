@@ -11,6 +11,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/llm"
 	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/prompts"
+	"github.com/moyuwangzi/tela-workbench/internal/skills"
 )
 
 func (s *Server) task(r *http.Request) (any, error) {
@@ -100,6 +101,9 @@ func (s *Server) translate(r *http.Request) (any, error) {
 		return s.Prompts.Translate(ctx, req.Text, to, req.Reference)
 	})), nil
 }
+
+// skills lists the looks a film can be made in.
+func (s *Server) skills(*http.Request) (any, error) { return skills.All(), nil }
 
 type splitReq struct {
 	Story *string  `json:"story"`

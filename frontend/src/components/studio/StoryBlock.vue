@@ -1,20 +1,27 @@
 <script setup lang="ts">
 // 故事: the story in a few sentences, AI 拆分镜 (split it into shots), resolution and the film's look.
-import { ref } from "vue";
+import { computed, onMounted, ref } from "vue";
 import BusyButton from "../BusyButton.vue";
 import SplitPreview from "./SplitPreview.vue";
 import { useStudio } from "../../composables/studio";
-import { api, runTask } from "../../lib/api";
+import { api, errText, runTask } from "../../lib/api";
 import { openDialog } from "../../lib/dialogs";
 import { uid } from "../../lib/format";
-import { t } from "../../lib/i18n";
+import { t, trDeep } from "../../lib/i18n";
 import { toast } from "../../lib/toast";
-import type { Shot } from "../../lib/types";
+import type { Shot, Skill } from "../../lib/types";
 
 const s = useStudio();
 const { doc } = s;
 const total = ref(Math.round(s.totalSeconds.value) || 15);
 const count = ref<number | "">("");
+
+// the look the AI plans and writes by; 「补充」 adds the user's own words to it
+const skills = ref<Skill[]>([]);
+const skill = computed(() => skills.value.find((x) => x.id === doc.skill));
+onMounted(async () => {
+  try { skills.value = trDeep(await api<Skill[]>("api/skills")); } catch (e) { toast(errText(e), true); }
+});
 
 async function split(label: (x: string) => void) {
   if (!doc.story.trim()) { toast(t("先写几句故事"), true); return; }
@@ -51,9 +58,15 @@ async function split(label: (x: string) => void) {
           <template v-if="s.res.value"><span class="px">{{ s.res.value.px }}</span><span class="sub">{{ s.res.value.mp }}</span></template>
           <span v-else class="px">…</span>
         </div></div>
-      <div class="field" style="flex: 1; min-width: 0"><label>{{ t("整片画风") }}</label>
-        <input v-model="doc.style" :placeholder="t('画风：例如 真人电影感、日系动画、3D 卡通…')" /></div>
+      <div class="field look"><label for="film-look">{{ t("整片画风") }}</label>
+        <select id="film-look" v-model="doc.skill">
+          <option value="">{{ t("不指定") }}</option>
+          <option v-for="x in skills" :key="x.id" :value="x.id">{{ x.name }}</option>
+        </select></div>
+      <div class="field look-more"><label for="film-style">{{ skill ? t("画风补充（可选）") : t("自己描述画风") }}</label>
+        <input id="film-style" v-model="doc.style" :placeholder="skill ? t('例如 低饱和、黄昏的暖光') : t('画风：例如 真人电影感、日系动画、3D 卡通…')" /></div>
     </div>
+    <p v-if="skill" class="hint look-about">{{ skill.about }} {{ t("AI 拆分镜和写提示词都会按这个画风来。") }}</p>
     <p v-if="doc.logline" class="logline">{{ doc.logline }}</p>
   </div>
 </template>

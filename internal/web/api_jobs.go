@@ -18,6 +18,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/library"
 	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
+	"github.com/moyuwangzi/tela-workbench/internal/prompts"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 	"github.com/moyuwangzi/tela-workbench/internal/textutil"
@@ -767,8 +768,8 @@ func (s *Server) shotKeyframe(r *http.Request) (any, error) {
 		}
 	}
 	idea := strings.TrimSpace(req.Idea)
-	if doc.Style != "" {
-		idea += "\n画风：" + doc.Style
+	if style := prompts.FilmStyle(doc); style != "" {
+		idea += "\n画风：" + style
 	}
 	out := []map[string]any{}
 	for i := 0; i < req.Count; i++ {

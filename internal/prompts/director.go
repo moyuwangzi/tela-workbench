@@ -13,6 +13,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
+	"github.com/moyuwangzi/tela-workbench/internal/skills"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 )
 
@@ -68,13 +69,21 @@ func (w *Writer) SplitStory(ctx context.Context, doc *model.Project, story strin
 	if err != nil {
 		return nil, err
 	}
-	user := "Story idea:\n" + strings.TrimSpace(story) + "\n\nVisual style for the whole film: " + orNone(doc.Style, "not set") +
+	system, style := tx.SplitSystem, orNone(doc.Style, "not set")
+	if w.Directing {
+		skill, _ := skills.Get(doc.Skill)
+		system += splitDirecting(skill)
+		if skill.ID != "" {
+			style = lookOf(doc, skill)
+		}
+	}
+	user := "Story idea:\n" + strings.TrimSpace(story) + "\n\nVisual style for the whole film: " + style +
 		"\nAvailable cards:\n" + w.cardsBrief(doc, lib) + "\n\nTotal duration: about " + strconv.FormatFloat(math.RoundToEven(total), 'f', 0, 64) + " seconds."
 	if count > 0 {
 		user += fmt.Sprintf(" Use exactly %d shots.", count)
 	}
 	temp := 0.8
-	answer, err := w.chat(ctx, tx.SplitSystem, user, nil, &temp)
+	answer, err := w.chat(ctx, system, user, nil, &temp)
 	if err != nil {
 		return nil, err
 	}
@@ -142,6 +151,9 @@ func (w *Writer) SplitStory(ctx context.Context, doc *model.Project, story strin
 		if i > 0 && s["link"] == "chain" {
 			link = "chain"
 		}
+		if w.Directing { // lines the shot has no time for: make it longer
+			secs = math.Max(secs, math.Ceil(speechSeconds(pyStr(s["dialogue"]))+0.5))
+		}
 		out = append(out, SplitShot{Title: prefix(pyStr(s["title"]), 40), Seconds: max(2, min(15, int(secs))),
 			Text: pyStr(s["text"]), Dialogue: pyStr(s["dialogue"]), Cards: cards, Refs: refs, Link: link})
 	}
@@ -150,6 +162,16 @@ func (w *Writer) SplitStory(ctx context.Context, doc *model.Project, story strin
 		logline = pyStr(obj["logline"])
 	}
 	return map[string]any{"logline": logline, "shots": out}, nil
+}
+
+// nextShot is the shot after this one in the film (nil at the end).
+func nextShot(doc *model.Project, shot *model.Shot) *model.Shot {
+	for i := range doc.Shots {
+		if doc.Shots[i].ID == shot.ID && i+1 < len(doc.Shots) {
+			return &doc.Shots[i+1]
+		}
+	}
+	return nil
 }
 
 // ShotPrompt compiles one storyboard shot into an H3 prompt. Labels follow director.ShotMaterials.
@@ -188,7 +210,13 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 		secs = 4
 	}
 	seconds := float64(media.FramesFor(secs)) / media.FPS
-	story := []string{"Visual style for the whole film: " + orNone(doc.Style, "live-action, cinematic"),
+	style := orNone(doc.Style, "live-action, cinematic")
+	var skill skills.Skill
+	if w.Directing {
+		skill, _ = skills.Get(doc.Skill)
+		style = lookOf(doc, skill)
+	}
+	story := []string{"Visual style for the whole film: " + style,
 		"Film logline: " + orNone(doc.Logline, "(none)"),
 		"This shot (" + f2(seconds) + " s): " + shot.Text}
 	if shot.Dialogue != "" {
@@ -196,6 +224,9 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 	}
 	if prev != nil {
 		story = append(story, "Previous shot: "+prev.Text)
+	}
+	if next := nextShot(doc, shot); w.Directing && next != nil && next.Text != "" {
+		story = append(story, "Next shot (do not show it; only end where it can begin): "+next.Text)
 	}
 	var names []string
 	for _, c := range used {
@@ -258,6 +289,25 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 		}
 		return out
 	}
+	guided := func(fullRef bool) (string, error) {
+		rules := strings.Join(base, "\n")
+		if w.Directing {
+			rules += shotDirecting(seconds, fullRef, shot.Dialogue, skill)
+		}
+		return w.withGuide(rules, fullRef)
+	}
+	write := func(system string, images []string, format string, tags []string, firstLine string, extra []string) (Result, error) {
+		if !w.Directing {
+			return w.write(ctx, system, user, images, format, tags, firstLine, extra)
+		}
+		res, err := w.writeChecked(ctx, system, user, images, format, tags, firstLine, extra, func(text string) []string {
+			return directingProblems(text, seconds, format == "ref", shot.Dialogue, skill)
+		})
+		if err == nil {
+			res["problems"] = append(res["problems"].([]string), tooMuchSpeech(seconds, shot.Dialogue)...)
+		}
+		return res, err
+	}
 	if len(pics) > 0 || len(voices) > 0 {
 		var images []string
 		for i, c := range pics {
@@ -316,11 +366,11 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 		base = append(base, "Mode: full-reference (six sections). Materials in label order:\n"+strings.Join(lines, "\n")+
 			"\nThe attached pictures are, in order: "+strings.Join(append(append([]string{}, picTags...), keyTags...), ", ")+
 			". Characters keep fully_preserved identity and outfit; locations keep their look.")
-		system, err := w.withGuide(strings.Join(base, "\n"), true)
+		system, err := guided(true)
 		if err != nil {
 			return nil, err
 		}
-		return w.write(ctx, system, user, images, "ref", append(picTags, tags...), "", keyTags)
+		return write(system, images, "ref", append(picTags, tags...), "", keyTags)
 	}
 	switch {
 	case extend:
@@ -330,11 +380,11 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 		}
 		base = append(base, "Mode: T2VA. Start directly with the three core fields; no alignment instruction. The attached "+
 			"image is the previous shot's final frame, for reference only: never label or reference it.")
-		system, err := w.withGuide(strings.Join(base, "\n"), false)
+		system, err := guided(false)
 		if err != nil {
 			return nil, err
 		}
-		return w.write(ctx, system, user, frameOnly, "base", nil, "", nil)
+		return write(system, frameOnly, "base", nil, "", nil)
 	case len(keys) == 1 && keys[0].at == 0 && len(mids) == 0, len(keys) == 0 && chained:
 		// one opening frame: image-to-video
 		what := "the shot's opening frame; the shot starts from it and develops forward"
@@ -343,11 +393,11 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 		}
 		base = append(base, "Mode: I2VA. The first line MUST be exactly:\n"+tx.I2VLine+"\nthen a blank line, then the three "+
 			"core fields. <Picture 1> is "+what+".")
-		system, err := w.withGuide(strings.Join(base, "\n"), false)
+		system, err := guided(false)
 		if err != nil {
 			return nil, err
 		}
-		return w.write(ctx, system, user, keyPaths(), "base", []string{"<Picture 1>"}, tx.I2VLine, nil)
+		return write(system, keyPaths(), "base", []string{"<Picture 1>"}, tx.I2VLine, nil)
 	case len(keys) > 0:
 		var descr []string
 		type numbered struct {
@@ -368,7 +418,7 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 		base = append(base, "Mode: keyframes with a single shot ("+strings.Join(descr, "; ")+"). The first line MUST be "+
 			"exactly:\n"+line+"\nthen a blank line, then the three core fields describing one continuous shot that "+
 			"passes through the keyframes in time order.")
-		system, err := w.withGuide(strings.Join(base, "\n"), false)
+		system, err := guided(false)
 		if err != nil {
 			return nil, err
 		}
@@ -376,14 +426,14 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 		for i := range keys {
 			tags = append(tags, fmt.Sprintf("<Picture %d>", i+1))
 		}
-		return w.write(ctx, system, user, keyPaths(), "base", tags, line, nil)
+		return write(system, keyPaths(), "base", tags, line, nil)
 	}
 	base = append(base, "Mode: T2VA. Start directly with the three core fields; no alignment instruction.")
-	system, err := w.withGuide(strings.Join(base, "\n"), false)
+	system, err := guided(false)
 	if err != nil {
 		return nil, err
 	}
-	return w.write(ctx, system, user, nil, "base", nil, "", nil)
+	return write(system, nil, "base", nil, "", nil)
 }
 
 // KeyframePrompt writes the prompt of a 关键帧 picture drawn for a shot, from the idea and the cast pictures.

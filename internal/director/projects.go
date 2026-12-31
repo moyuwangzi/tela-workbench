@@ -15,6 +15,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
 	"github.com/moyuwangzi/tela-workbench/internal/refs"
+	"github.com/moyuwangzi/tela-workbench/internal/skills"
 	"github.com/moyuwangzi/tela-workbench/internal/store"
 	"github.com/moyuwangzi/tela-workbench/internal/textutil"
 )
@@ -316,6 +317,10 @@ func (s Service) Save(pid string, doc map[string]any) (*model.Project, error) {
 		out.Music.Card = model.OptStr(c)
 	}
 	out.Style, out.Story, out.Logline = str(doc["style"], 1000), str(doc["story"], 4000), str(doc["logline"], 600)
+	if v, ok := doc["skill"].(string); ok { // one this version does not have is dropped
+		s, _ := skills.Get(v)
+		out.Skill = s.ID
+	}
 	out.Cards, out.Shots, out.Cast, out.LibraryMigrated = cards, shots, cast, true
 	out.Updated, out.Rev = textutil.Now(), cur.Rev+1
 	out.Normalize()

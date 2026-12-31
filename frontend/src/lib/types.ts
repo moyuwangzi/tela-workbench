@@ -188,6 +188,8 @@ export interface Project {
   title: string;
   story: string;
   style: string;
+  /** the look it is made in (a Skill id), "" = none chosen */
+  skill: string;
   logline?: string;
   aspect: string;
   quality: string;
@@ -197,6 +199,9 @@ export interface Project {
   shots: Shot[];
   music: { card: string | null; volume: number };
 }
+
+/** a look a film can be made in: the AI plans and writes by it */
+export interface Skill { id: string; name: string; about: string }
 
 export interface ProjectSummary {
   id: string;

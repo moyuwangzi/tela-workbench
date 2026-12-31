@@ -12,6 +12,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	// status, recipes, engine
 	mux.HandleFunc("GET /api/status", s.api(s.status))
 	mux.HandleFunc("GET /api/recipes", s.api(s.recipes))
+	mux.HandleFunc("GET /api/skills", s.api(s.skills))
 	mux.HandleFunc("GET /api/engine", s.api(s.engineInfo))
 	mux.HandleFunc("POST /api/engine", s.api(s.engineControl))
 

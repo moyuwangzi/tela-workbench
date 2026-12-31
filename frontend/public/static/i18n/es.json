@@ -1576,5 +1576,18 @@
 "自定义": "Personalizado",
 "固定这版": "Fijar este",
 "以后渲染都用这一版，不再重新写": "Usar esta versión en todos los renders a partir de ahora",
-"AI 上次渲染时自动写的。再渲染会重新写一版；修改它，或点「固定这版」，以后就用这版。": "Escrito por la IA para el último render. El próximo render escribe uno nuevo; edítalo o pulsa «Fijar este» para usar esta versión a partir de ahora."
+"AI 上次渲染时自动写的。再渲染会重新写一版；修改它，或点「固定这版」，以后就用这版。": "Escrito por la IA para el último render. El próximo render escribe uno nuevo; edítalo o pulsa «Fijar este» para usar esta versión a partir de ahora.",
+"不指定": "Sin definir",
+"画风补充（可选）": "Más sobre el estilo (opcional)",
+"自己描述画风": "Describe tú el estilo",
+"例如 低饱和、黄昏的暖光": "p. ej. colores apagados, luz cálida al atardecer",
+"AI 拆分镜和写提示词都会按这个画风来。": "La IA planifica los planos y escribe los prompts con este estilo.",
+"日系平涂": "Anime plano",
+"日式二维动画：干净细线、平涂上色、单层阴影。适合日常、对话、轻喜剧。": "Animación japonesa 2D: líneas finas y limpias, color plano, una sola sombra. Para escenas cotidianas, diálogos y comedia ligera.",
+"真人电影": "Cine de imagen real",
+"真人实拍的电影质感：自然光、克制的表演、有理由的运镜。适合剧情、情感、悬疑。": "Aspecto de cine rodado con actores: luz natural, interpretación contenida, movimientos de cámara con motivo. Para drama, emoción y suspense.",
+"画风和选定的不一致：{0}": "el estilo no coincide con el elegido: {0}",
+"台词漏了或被改动：{0}": "falta una frase o se ha cambiado: {0}",
+"描述太长：{0} 个词，这个时长最多 {1} 个": "la descripción es demasiado larga: {0} palabras, como máximo {1} para esta duración",
+"台词大约要说 {0} 秒，这一镜只有 {1} 秒": "las frases duran unos {0} s, pero el plano solo tiene {1} s"
 }

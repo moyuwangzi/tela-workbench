@@ -114,7 +114,7 @@ func New(cfg *config.Config, db *store.DB, runner Runner) *Server {
 		Sharing: &sharing.Service{DB: db, Refs: roots, Tmp: cfg.Tmp, Director: films, Uploads: up, Jobs: jobsSvc},
 		LLM:     ai, Tasks: NewTasks(ctx), stop: stop,
 		Downloads: dl,
-		Prompts:   &prompts.Writer{LLM: ai, Planner: planner, Guides: cfg.Guides, Derived: cfg.Derived, Library: db.GetLibrary},
+		Prompts:   &prompts.Writer{LLM: ai, Planner: planner, Guides: cfg.Guides, Derived: cfg.Derived, Library: db.GetLibrary, Directing: true},
 		Cfg:       cfg, DB: db, Media: tools, Rules: rules, Settings: set,
 		Planner:  planner,
 		Jobs:     jobsSvc,
