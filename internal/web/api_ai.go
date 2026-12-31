@@ -105,6 +105,25 @@ func (s *Server) translate(r *http.Request) (any, error) {
 // skills lists the looks a film can be made in.
 func (s *Server) skills(*http.Request) (any, error) { return skills.All(), nil }
 
+func uiLang(r *http.Request) string {
+	if v := r.Header.Get("X-Ui-Lang"); v != "" {
+		return v
+	}
+	return "zh"
+}
+
+// projectLook has the AI choose the film's look. Nothing is saved here: the page puts the answer in the film.
+func (s *Server) projectLook(r *http.Request) (any, error) {
+	doc, err := s.Director.Load(r.PathValue("pid"))
+	if err != nil {
+		return nil, err
+	}
+	lang := uiLang(r)
+	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
+		return s.Prompts.PickLook(ctx, doc, "", lang)
+	})), nil
+}
+
 type splitReq struct {
 	Story *string  `json:"story"`
 	Total *float64 `json:"total"`
@@ -137,8 +156,21 @@ func (s *Server) projectSplit(r *http.Request) (any, error) {
 	if req.Count != nil {
 		count = *req.Count
 	}
+	lang := uiLang(r)
 	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
-		return s.Prompts.SplitStory(ctx, doc, *req.Story, total, count)
+		var pick prompts.LookPick
+		if doc.Skill == skills.Auto { // the shots are planned in the look, so it comes first
+			var err error
+			if pick, err = s.Prompts.PickLook(ctx, doc, *req.Story, lang); err != nil {
+				return nil, err
+			}
+			doc.Skill = pick.Skill
+		}
+		res, err := s.Prompts.SplitStory(ctx, doc, *req.Story, total, count)
+		if err == nil && pick.Skill != "" {
+			res["skill"], res["skill_why"] = pick.Skill, pick.Why
+		}
+		return res, err
 	})), nil
 }
 
@@ -181,10 +213,7 @@ func (s *Server) cardAnalyze(r *http.Request) (any, error) {
 	if media.KindOf(path) != "image" {
 		return nil, apperr.User("只能识别图片")
 	}
-	lang := "zh"
-	if v, ok := r.Header["X-Ui-Lang"]; ok && len(v) > 0 {
-		lang = v[0]
-	}
+	lang := uiLang(r)
 	return taskReply(s.Tasks.Spawn(func(ctx context.Context) (any, error) {
 		return s.Prompts.AnalyzeCard(ctx, path, lang)
 	})), nil

@@ -53,7 +53,7 @@ func (s Service) New(title string) (*model.Project, error) {
 	}
 	p := &model.Project{ID: textutil.HexID(8), Title: title, Created: now, Updated: now, Rev: 1,
 		Aspect: "9:16", Quality: "standard", Sound: "generate", Music: model.Music{Volume: 0.35},
-		LibraryMigrated: true}
+		Skill: skills.Auto, LibraryMigrated: true}
 	p.Normalize()
 	return p, s.DB.PutProject(p)
 }
@@ -319,7 +319,12 @@ func (s Service) Save(pid string, doc map[string]any) (*model.Project, error) {
 	out.Style, out.Story, out.Logline = str(doc["style"], 1000), str(doc["story"], 4000), str(doc["logline"], 600)
 	if v, ok := doc["skill"].(string); ok { // one this version does not have is dropped
 		s, _ := skills.Get(v)
-		out.Skill = s.ID
+		if out.Skill = s.ID; v == skills.Auto {
+			out.Skill = v
+		}
+	}
+	if out.SkillWhy = str(doc["skill_why"], 200); out.Skill == "" || out.Skill == skills.Auto {
+		out.SkillWhy = ""
 	}
 	out.Cards, out.Shots, out.Cast, out.LibraryMigrated = cards, shots, cast, true
 	out.Updated, out.Rev = textutil.Now(), cur.Rev+1

@@ -23,12 +23,22 @@ onMounted(async () => {
   try { skills.value = trDeep(await api<Skill[]>("api/skills")); } catch (e) { toast(errText(e), true); }
 });
 
+// chosen by hand: the AI's reason no longer applies
+function choose(e: Event) {
+  doc.skill = (e.target as HTMLSelectElement).value;
+  doc.skill_why = "";
+}
+async function pickNow(label: (x: string) => void) {
+  await s.pickLook((secs) => label(t("AI 正在选画风… {v} 秒", { v: Math.round(secs) })));
+}
+
 async function split(label: (x: string) => void) {
   if (!doc.story.trim()) { toast(t("先写几句故事"), true); return; }
   await s.flush();
-  const res = await runTask<{ shots: Shot[]; logline?: string }>(api(`api/projects/${s.pid}/split`,
+  const res = await runTask<{ shots: Shot[]; logline?: string; skill?: string; skill_why?: string }>(api(`api/projects/${s.pid}/split`,
     { body: { story: doc.story, total: +total.value, count: count.value === "" ? null : +count.value } }),
     (secs) => label(t("AI 正在拆… {v} 秒", { v: Math.round(secs) })));
+  if (res.skill && doc.skill === "auto") { doc.skill = res.skill; doc.skill_why = res.skill_why || ""; }
   const shots: Shot[] = res.shots.map((x) => ({ ...x, refs: x.refs || [], id: uid(), prompt: "", chosen: null }));
   const mode = await openDialog<"append" | "replace">(SplitPreview, { shots, logline: res.logline, existing: doc.shots.length,
     who: (x: Shot) => [...x.cards.map((id) => (s.cardById(id) || { name: "" }).name),
@@ -59,14 +69,19 @@ async function split(label: (x: string) => void) {
           <span v-else class="px">…</span>
         </div></div>
       <div class="field look"><label for="film-look">{{ t("整片画风") }}</label>
-        <select id="film-look" v-model="doc.skill">
+        <select id="film-look" :value="doc.skill" @change="choose">
+          <option value="auto">{{ t("AI 自动选") }}</option>
           <option value="">{{ t("不指定") }}</option>
           <option v-for="x in skills" :key="x.id" :value="x.id">{{ x.name }}</option>
         </select></div>
       <div class="field look-more"><label for="film-style">{{ skill ? t("画风补充（可选）") : t("自己描述画风") }}</label>
         <input id="film-style" v-model="doc.style" :placeholder="skill ? t('例如 低饱和、黄昏的暖光') : t('画风：例如 真人电影感、日系动画、3D 卡通…')" /></div>
     </div>
-    <p v-if="skill" class="hint look-about">{{ skill.about }} {{ t("AI 拆分镜和写提示词都会按这个画风来。") }}</p>
+    <p v-if="skill" class="hint look-about">
+      <template v-if="doc.skill_why">{{ t("AI 选了「{name}」：{why}", { name: skill.name, why: doc.skill_why }) }} <button type="button" class="btn small" @click="doc.skill = 'auto'; doc.skill_why = ''">{{ t("让 AI 重选") }}</button><br /></template>
+      {{ skill.about }} {{ t("AI 拆分镜和写提示词都会按这个画风来。") }}</p>
+    <p v-else-if="doc.skill === 'auto'" class="hint look-about">{{ t("拆分镜或写提示词之前，AI 会先按故事和素材图选好画风，选完你还能改。") }}
+      <BusyButton class="btn small" :busy-label="t('AI 正在选画风…')" :run="pickNow">{{ t("现在就选") }}</BusyButton></p>
     <p v-if="doc.logline" class="logline">{{ doc.logline }}</p>
   </div>
 </template>

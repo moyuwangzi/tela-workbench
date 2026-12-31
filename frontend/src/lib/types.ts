@@ -188,8 +188,10 @@ export interface Project {
   title: string;
   story: string;
   style: string;
-  /** the look it is made in (a Skill id), "" = none chosen */
+  /** the look it is made in (a Skill id), "" = none chosen, "auto" = the AI still has to choose */
   skill: string;
+  /** why the AI chose it, "" when the user did */
+  skill_why?: string;
   logline?: string;
   aspect: string;
   quality: string;

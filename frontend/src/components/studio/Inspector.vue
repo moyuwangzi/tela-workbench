@@ -79,6 +79,7 @@ function toggleCard(x: Shot, id: string) { x.cards = x.cards.includes(id) ? x.ca
 // ---------------------------------------------------------------- prompt, render, import
 async function writePrompt(label: (v: string) => void) {
   const x = shot.value!;
+  await s.pickLook((secs) => label(t("AI 正在选画风… {v} 秒", { v: Math.round(secs) })));
   await s.flush();
   const res = await runTask<{ prompt: string; problems: string[] }>(api(`api/projects/${s.pid}/shots/${x.id}/prompt`, { body: {} }),
     (secs) => label(t("AI 正在写… {v} 秒", { v: Math.round(secs) })));

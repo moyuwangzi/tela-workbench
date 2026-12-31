@@ -57,6 +57,7 @@ func (s *Server) routes(mux *http.ServeMux) {
 	mux.HandleFunc("DELETE /api/projects/{pid}", s.api(s.projectDelete))
 	mux.HandleFunc("GET /api/projects/{pid}/export", s.projectExport)
 	mux.HandleFunc("POST /api/projects/import", s.api(s.projectImport))
+	mux.HandleFunc("POST /api/projects/{pid}/look", s.api(s.projectLook))
 	mux.HandleFunc("POST /api/projects/{pid}/split", s.api(s.projectSplit))
 	mux.HandleFunc("POST /api/projects/{pid}/shots/{sid}/prompt", s.api(s.shotPrompt))
 	mux.HandleFunc("POST /api/projects/{pid}/shots/{sid}/import", s.api(s.shotImport))

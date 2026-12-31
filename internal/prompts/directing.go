@@ -47,11 +47,18 @@ func shotDirecting(seconds float64, fullRef bool, dialogue string, skill skills.
 		"- Tell the beats in time order and say roughly when each begins (\"in the first second\", \"at about 2.5 " +
 			"seconds\"). Cover the clip to its last moment; the last beat comes to rest instead of starting something new.",
 		"- Start by placing everything: where each subject stands in the frame (left, centre, right; near, far), which way " +
-			"they face, what they hold, and one or two fixed landmarks. It stays so until a movement you describe changes it.",
+			"they face, and one or two landmarks. What they hold, wear or stand beside is complete and in its place in the " +
+			"very first frame, unless the text has it arrive. It stays so until a movement you describe changes it.",
 		"- Write an action as something visible: which part of the body, which way, how far, how fast, what it touches, and " +
 			"how it settles. Turn feelings into eyes, brows, mouth, hands and breath; do not explain them.",
 		"- One thing leads at a time. Whoever is not acting stays nearly still but alive: a blink, a breath, moving cloth.",
 		"- Camera: one idea for the whole shot, either static or a single move with a reason. Do not chain moves.",
+		"- A camera move is an action of its own, as important as the subject's. Give the framing it starts from and the " +
+			"framing it ends on (\"from the waist up, to a face that fills half the height of the frame\"), what leaves or " +
+			"enters the frame on the way, and let it run through most of the shot. Name an amplitude that fits: small is " +
+			"hardly visible, medium changes the framing by one size (medium shot to close-up), large by two. A move changes the whole picture, so " +
+			"never write beside it that the frame, the background or the drawing stays still or fixed: only a subject can " +
+			"hold its pose while the camera moves.",
 		"- Describe a subject's appearance once, and only what this framing shows. After that use its label or a few words; " +
 			"do not list the outfit again in every section.",
 		fmt.Sprintf("- Length: %s stays under %d words. Spend them on movement, position and light.", body, maxWords(seconds, fullRef)),
@@ -166,8 +173,8 @@ func speechSeconds(dialogue string) float64 {
 var bodyRE = regexp.MustCompile(`(?s)(?:integrated_multimodal_description|detailed_description):(.*?)(?:\n\s*overall_soundscape:|$)`)
 
 // directingProblems are what the AI should repair: a look that is not the film's, changed lines, too long a body.
-func directingProblems(text string, seconds float64, fullRef bool, dialogue string, skill skills.Skill) []string {
-	var out []string
+func directingProblems(text string, seconds float64, fullRef bool, wish, dialogue string, skill skills.Skill) []string {
+	out := cameraProblems(text, wish)
 	if c := skill.Contradictions(text); len(c) > 0 {
 		out = append(out, "画风和选定的不一致："+strings.Join(c, "、"))
 	}
@@ -183,6 +190,41 @@ func directingProblems(text string, seconds float64, fullRef bool, dialogue stri
 		}
 	}
 	return out
+}
+
+var (
+	// a move the text asks for, in the languages of the interface
+	wishMoveRE = regexp.MustCompile(`推近|推进|推向|推到|推镜|拉远|拉开|拉到|拉镜|横移|平移|摇到|摇向|摇镜|跟拍|跟随拍|升起|环绕|俯冲|` +
+		`(?i:\b(?:push(?:es)?[- ]in|pull(?:s)?[- ](?:back|out)|zooms?|pans?|tilts?|dolly|tracking shot|orbits?|` +
+		`acerca(?:rse)?|aleja(?:rse)?|panorámica|travelling)\b)`)
+	moveRE = regexp.MustCompile(`(?i)\b(?:camera|frame|framing|view|lens|shot)\b[^.]{0,80}\b(?:push|pull|pan|tilt|doll(?:y|ie)|track|` +
+		`zoom|crane|orbit|follow|glid|slid|drift|ris|descend|mov|widen|tighten|arc|travel|truck|sweep|swoop)(?:s|es|ing|ed)?\b`)
+	// the official guide's words for a move; H3 renders a small one as almost none
+	tinyMoveRE = regexp.MustCompile(`(?i)\bcamera\b[^.]{0,60}\b(?:small|slight|tiny|minimal) amplitude`)
+	wishTinyRE = regexp.MustCompile(`轻微|微微|略微|稍微|小幅|(?i:\b(?:slight(?:ly)?|subtle|subtly|barely|ligeramente|leve)\b)`)
+	// "the rest of the drawing stays still": beside a move it wins, and the camera barely moves
+	frozenRE = regexp.MustCompile(`(?i)\b(?:frame|framing|background|drawing|picture|image|composition|scenery|set|room|camera|` +
+		`everything else)\b(?: \w+){0,2} (?:stays?|remains?|holds?|is kept|keeps?|is) (?:completely |perfectly |entirely |absolutely )?` +
+		`(?:still|fixed|static|locked|frozen|motionless|unchanged|steady in place)\b`)
+)
+
+// cameraProblems: a move the user asked for is missing, or is written away by a frame that stays still.
+func cameraProblems(text, wish string) []string {
+	body := text
+	if m := bodyRE.FindStringSubmatch(text); m != nil {
+		body = m[1]
+	}
+	moves := moveRE.MatchString(body)
+	if !moves && wishMoveRE.MatchString(wish) {
+		return []string{"没有写出要求的运镜（the camera move the text asks for is missing）"}
+	}
+	if m := tinyMoveRE.FindString(body); m != "" && wishMoveRE.MatchString(wish) && !wishTinyRE.MatchString(wish) {
+		return []string{"要求的运镜写得太小，画面上看不出来（the text asks for this camera move: give it medium or large amplitude）"}
+	}
+	if m := frozenRE.FindString(body); moves && m != "" {
+		return []string{fmt.Sprintf("写了运镜，又说画面不动（the camera moves, so do not write %q）", m)}
+	}
+	return nil
 }
 
 // tooMuchSpeech warns about lines that do not fit the shot; only the user can fix that.

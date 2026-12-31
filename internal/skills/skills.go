@@ -2,7 +2,7 @@
 // plan, move, shoot and sound it. The AI gets the part that belongs to the step it is doing (splitting the story,
 // writing one shot's prompt); the fixed steps around it are in internal/prompts.
 //
-// A skill is one Markdown file: name / about / avoid between two --- lines, then the sections look, storyboard,
+// A skill is one Markdown file: name / about / fits / avoid between two --- lines, then the sections look, storyboard,
 // shot and sound. The texts are this project's own (MiniMax's genre skills are written for its own agent and
 // tools, and their repository states no license for them).
 package skills
@@ -23,12 +23,16 @@ type Skill struct {
 	ID         string   `json:"id"`
 	Name       string   `json:"name"`
 	About      string   `json:"about"`
+	Fits       string   `json:"-"` // what it is good for, for the AI that picks one (prompts.PickLook)
 	Avoid      []string `json:"-"` // words that contradict the look when a prompt claims them
 	Look       string   `json:"-"`
 	Storyboard string   `json:"-"`
 	Shot       string   `json:"-"`
 	Sound      string   `json:"-"`
 }
+
+// Auto in a film's look means that the AI still has to choose one (prompts.PickLook).
+const Auto = "auto"
 
 var all = load()
 
@@ -80,6 +84,8 @@ func Parse(id, text string) (Skill, error) {
 			s.Name = v
 		case "about":
 			s.About = v
+		case "fits":
+			s.Fits = v
 		case "avoid":
 			for _, w := range strings.Split(v, ",") {
 				if w = strings.TrimSpace(w); w != "" {

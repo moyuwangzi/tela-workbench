@@ -840,7 +840,7 @@ func (im *importer) run(zr *zip.Reader) error {
 		return err
 	}
 	save := toMap(cur)
-	for _, k := range []string{"aspect", "quality", "sound", "style", "skill", "story", "logline"} {
+	for _, k := range []string{"aspect", "quality", "sound", "style", "skill", "skill_why", "story", "logline"} {
 		if v, ok := doc[k]; ok {
 			save[k] = v
 		}

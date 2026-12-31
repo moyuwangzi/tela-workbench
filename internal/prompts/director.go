@@ -301,7 +301,7 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 			return w.write(ctx, system, user, images, format, tags, firstLine, extra)
 		}
 		res, err := w.writeChecked(ctx, system, user, images, format, tags, firstLine, extra, func(text string) []string {
-			return directingProblems(text, seconds, format == "ref", shot.Dialogue, skill)
+			return directingProblems(text, seconds, format == "ref", shot.Text, shot.Dialogue, skill)
 		})
 		if err == nil {
 			res["problems"] = append(res["problems"].([]string), tooMuchSpeech(seconds, shot.Dialogue)...)

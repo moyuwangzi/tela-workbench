@@ -1,8 +1,8 @@
 // The state of one film in the studio, shared by its parts (header, material tree, storyboard, inspector):
 // the film document (saved shortly after every change), the library it draws on, its takes, the selected
 // and ticked shots. Call createStudio from the page setup; the page calls dispose() when it unmounts.
-import { computed, inject, provide, reactive, ref, watch, type InjectionKey } from "vue";
-import { api, errText } from "../lib/api";
+import { computed, inject, nextTick, provide, reactive, ref, watch, type InjectionKey } from "vue";
+import { api, errText, runTask } from "../lib/api";
 import { framesFor, sizeFor, sizeShort, uid } from "../lib/format";
 import { t } from "../lib/i18n";
 import { LIB_KINDS } from "../lib/kinds";
@@ -66,6 +66,18 @@ export async function createStudio(pid: string) {
   }
   /** wait until what was typed is on the server (before asking it to render, split, …) */
   const flush = () => (timer ? (clearTimeout(timer), run()) : saving);
+
+  /** 「AI 自动选」 still open: have the AI choose the film's look now (before it writes the first prompt) */
+  async function pickLook(onTick?: (secs: number) => void) {
+    if (doc.skill !== "auto") return;
+    await flush();
+    const res = await runTask<{ skill: string; why: string }>(api(`api/projects/${pid}/look`, { body: {} }), onTick);
+    if (doc.skill !== "auto") return; // the user chose one meanwhile
+    doc.skill = res.skill;
+    doc.skill_why = res.why;
+    await nextTick();
+    await flush();
+  }
 
   await loadLibrary();
   syncCast();
@@ -143,7 +155,7 @@ export async function createStudio(pid: string) {
     return { px: `${w}×${h}`, mp: `${mp.toFixed(2)} MP`, title };
   });
 
-  return { dispose, pid, doc, lib, sel, picked, saved, jobs, shot, res, totalSeconds, flush, loadLibrary, syncCast,
+  return { dispose, pid, doc, lib, sel, picked, saved, jobs, shot, res, totalSeconds, flush, pickLook, loadLibrary, syncCast,
     shotIndex, shotJobs, currentTake, autoPrompt, cardById, entryOf, castOf, shotsUsing, refresh: () => store.refresh(),
     drawer, castOpen, openShot, addShot };
 }

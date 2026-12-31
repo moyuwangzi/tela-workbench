@@ -77,6 +77,57 @@ func TestDirectedWithoutLook(t *testing.T) {
 	}
 }
 
+// A camera move the text asks for must be written, and not taken back by a picture that "stays still".
+func TestCameraProblems(t *testing.T) {
+	for _, c := range []struct{ body, wish, want string }{
+		{"The camera pushes in from her waist to her face while she holds her pose.", "镜头推近她的脸", ""},
+		{"The camera pushes in slowly while the rest of the drawing stays still.", "镜头推近", "drawing stays still"},
+		{"The camera holds a static shot. She blinks.", "镜头缓慢推进", "没有写出要求的运镜"},
+		{"The camera pushes in with small amplitude at slow speed.", "镜头缓慢推近", "写得太小"},
+		{"The camera pushes in with small amplitude at slow speed.", "镜头轻微推近", ""},
+		{"The camera pushes in with small amplitude at slow speed.", "她坐着", ""},
+		{"The camera holds a static shot. The background stays still.", "她坐着", ""},
+		{"A slow pan reveals the street; the frame glides to the right.", "slow pan to the right", ""},
+	} {
+		got := strings.Join(cameraProblems(answer(c.body), c.wish), " ")
+		if (c.want == "") != (got == "") || !strings.Contains(got, c.want) {
+			t.Errorf("%q: %q, want %q", c.body, got, c.want)
+		}
+	}
+}
+
+// The AI chooses from the list, by the user's words, the story and the shots; an unknown answer is asked again once.
+func TestPickLook(t *testing.T) {
+	w, fake := directed(t)
+	doc := &model.Project{Story: "旧故事", Style: "胶片感", Shots: []model.Shot{{Text: "雨夜街头", Dialogue: "小满：走吧"}}}
+	fake.answers = []string{`{"look": "oil painting", "reason": "x"}`, "```json\n{\"look\": \"live-cinema\", \"reason\": \"用户想要胶片感\"}\n```"}
+	got, err := w.PickLook(context.Background(), doc, "新故事", "en")
+	if err != nil || got.Skill != "live-cinema" || got.Why != "用户想要胶片感" || len(fake.calls) != 2 {
+		t.Fatalf("%+v %v, %d calls", got, err, len(fake.calls))
+	}
+	system, user := fake.calls[0]["system"].(string), fake.calls[0]["parts"].([]map[string]any)[0]["text"].(string)
+	for _, s := range skills.All() {
+		if !strings.Contains(system, "- "+s.ID+": ") {
+			t.Errorf("%s is not offered", s.ID)
+		}
+	}
+	if !strings.Contains(system, "sentence in English") {
+		t.Error("the reason is not in the interface language")
+	}
+	for _, want := range []string{"胶片感", "新故事", "雨夜街头", "走吧"} {
+		if !strings.Contains(user, want) {
+			t.Errorf("the AI does not see %q", want)
+		}
+	}
+	fake.answers = []string{"no", "{}"}
+	if _, err := w.PickLook(context.Background(), doc, "", "zh"); err == nil {
+		t.Error("an unusable answer passed")
+	}
+	if _, err := w.PickLook(context.Background(), &model.Project{}, "", "zh"); err == nil {
+		t.Error("nothing to choose by")
+	}
+}
+
 func TestSpokenLines(t *testing.T) {
 	for in, want := range map[string]string{
 		"姐（电话）：反正你一天到晚，家门都不出一下。 弟：不是，我这叫居家办公……": "反正你一天到晚，家门都不出一下。|不是，我这叫居家办公……",

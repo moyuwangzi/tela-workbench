@@ -10,7 +10,7 @@ func TestBuiltin(t *testing.T) {
 		t.Fatal("skills missing")
 	}
 	for _, s := range All() {
-		if s.About == "" || s.Storyboard == "" || s.Sound == "" || len(s.Avoid) == 0 {
+		if s.About == "" || s.Fits == "" || s.Storyboard == "" || s.Sound == "" || len(s.Avoid) == 0 {
 			t.Errorf("%s is incomplete", s.ID)
 		}
 		if c := s.Contradictions(s.Look + "\n" + s.Shot); len(c) > 0 {

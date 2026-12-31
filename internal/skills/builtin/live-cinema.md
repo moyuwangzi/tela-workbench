@@ -1,6 +1,7 @@
 ---
 name: 真人电影
 about: 真人实拍的电影质感：自然光、克制的表演、有理由的运镜。适合剧情、情感、悬疑。
+fits: drama, suspense, romance, slice of life with real people and places; anything meant to look like a real film
 avoid: anime, cel shading, cel-shaded, 2D animation, 2D-animated, cartoon
 ---
 ## look
