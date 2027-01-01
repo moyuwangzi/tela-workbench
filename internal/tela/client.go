@@ -2,6 +2,7 @@
 package tela
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"encoding/json"
@@ -162,8 +163,19 @@ func (c *Client) FreeVRAM(ctx context.Context) error {
 	return check(resp)
 }
 
-// GenerateImage renders a still (synchronous on the tela side; minutes on a cold start) into out.
-func (c *Client) GenerateImage(ctx context.Context, payload map[string]any, out string) (map[string]any, error) {
+// ImagePreview is a still on its way: the picture so far (PNG) after one of its steps.
+type ImagePreview struct {
+	Step, Steps int
+	PNG         []byte
+}
+
+// GenerateImage renders a still (synchronous on the tela side; minutes on a cold start) into out. With
+// preview (tela 0.6.3) the picture is streamed: preview is called with each one tela sends on the way.
+func (c *Client) GenerateImage(ctx context.Context, payload map[string]any, out string,
+	preview func(ImagePreview)) (map[string]any, error) {
+	if preview != nil {
+		return c.streamImage(ctx, payload, out, preview)
+	}
 	body := map[string]any{}
 	for k, v := range payload {
 		body[k] = v
@@ -193,6 +205,62 @@ func (c *Client) GenerateImage(ctx context.Context, payload map[string]any, out 
 	return res, c.download(ctx, url, out, 30*time.Minute)
 }
 
+// maxPartials is the most previews tela sends of one still; it never sends more than one per step.
+const maxPartials = 64
+
+// streamImage is GenerateImage over Server-Sent Events: image_generation.partial_image events, then
+// .completed with the picture itself, or an error event. Closing the stream stops the render.
+func (c *Client) streamImage(ctx context.Context, payload map[string]any, out string,
+	preview func(ImagePreview)) (map[string]any, error) {
+	body := map[string]any{}
+	for k, v := range payload {
+		body[k] = v
+	}
+	body["response_format"], body["output_format"] = "b64_json", "png"
+	body["stream"], body["partial_images"] = true, maxPartials
+	resp, err := c.do(ctx, "POST", "/v1/images/generations", body, 30*time.Minute)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
+	if err := check(resp); err != nil {
+		return nil, err
+	}
+	rd := bufio.NewReaderSize(resp.Body, 64<<10)
+	for {
+		line, err := rd.ReadBytes('\n') // a finished 16 MP picture is one line of tens of MB
+		if data, ok := bytes.CutPrefix(line, []byte("data:")); ok && err == nil {
+			var ev struct {
+				Type  string `json:"type"`
+				Image []byte `json:"b64_json"`
+				Size  string `json:"size"`
+				Step  int    `json:"step"`
+				Steps int    `json:"steps"`
+				Error struct {
+					Message string `json:"message"`
+				} `json:"error"`
+			}
+			if jerr := json.Unmarshal(data, &ev); jerr != nil {
+				return nil, &Error{Msg: fmt.Sprintf("tela 渲染失败：%v", jerr)}
+			}
+			switch {
+			case ev.Type == "error":
+				return nil, &Error{Msg: "tela 渲染失败：" + ev.Error.Message}
+			case strings.HasSuffix(ev.Type, ".partial_image"):
+				preview(ImagePreview{Step: ev.Step, Steps: ev.Steps, PNG: ev.Image})
+			case strings.HasSuffix(ev.Type, ".completed"):
+				return map[string]any{"size": ev.Size, "output_format": "png"}, save(bytes.NewReader(ev.Image), out)
+			}
+		}
+		if err == io.EOF {
+			return nil, &Error{Msg: "tela 渲染失败：the stream ended before the picture was done"}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+}
+
 func (c *Client) download(ctx context.Context, path, out string, timeout time.Duration) error {
 	resp, err := c.do(ctx, "GET", path, nil, timeout)
 	if err != nil {
@@ -202,12 +270,17 @@ func (c *Client) download(ctx context.Context, path, out string, timeout time.Du
 	if err := check(resp); err != nil {
 		return err
 	}
+	return save(resp.Body, out)
+}
+
+// save writes r into out, which appears only once it is complete.
+func save(r io.Reader, out string) error {
 	tmp := out + ".part"
 	f, err := os.Create(tmp)
 	if err != nil {
 		return err
 	}
-	if _, err := io.Copy(f, resp.Body); err != nil {
+	if _, err := io.Copy(f, r); err != nil {
 		f.Close()
 		os.Remove(tmp)
 		return err

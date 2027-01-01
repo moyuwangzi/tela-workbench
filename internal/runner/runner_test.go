@@ -110,6 +110,22 @@ func fakeTela(args []string) {
 		json.NewDecoder(r.Body).Decode(&body)
 		b, _ := json.Marshal(body)
 		fmt.Fprintf(logf, "IMAGE %s\n", b)
+		if body["stream"] == true {
+			pic, _ := os.ReadFile(os.Getenv("FAKE_TELA_PIC"))
+			event := func(kind string, step int) {
+				b, _ := json.Marshal(map[string]any{"type": "image_generation." + kind, "b64_json": pic, "step": step, "steps": 4})
+				fmt.Fprintf(w, "event: image_generation.%s\ndata: %s\n\n", kind, b)
+				w.(http.Flusher).Flush()
+			}
+			event("partial_image", 1)
+			if body["prompt"] == "slow" {
+				<-r.Context().Done()
+				fmt.Fprintf(logf, "IMAGE CLOSED\n")
+				return
+			}
+			event("completed", 0)
+			return
+		}
 		json.NewEncoder(w).Encode(map[string]any{"data": []any{map[string]any{"url": "/files/out.png"}}, "seed": 99})
 	})
 	mux.HandleFunc("/files/out.png", func(w http.ResponseWriter, r *http.Request) {
@@ -588,6 +604,55 @@ func TestIdleUnloadAndLivePreview(t *testing.T) {
 			}
 			if _, err := os.Stat(live); err == nil {
 				t.Error("the live preview was not removed")
+			}
+		})
+	}
+}
+
+// tela 0.6.3 streams a still: the picture so far shows while it renders, and cancelling closes the stream. An
+// older tela is asked the old way.
+func TestImageLivePreview(t *testing.T) {
+	for _, version := range []string{"0.6.3", "0.6.2"} {
+		t.Run("tela "+version, func(t *testing.T) {
+			t.Setenv("FAKE_TELA_VERSION", version)
+			e := setup(t)
+			e.start()
+			streams := version == "0.6.3"
+			j := e.submit("image", "image", model.Params{"prompt": "a cat", "aspect": "1:1", "seed": 1.0})
+			done := e.wait(j.ID, model.Done, model.Failed)
+			if done.Status != model.Done || done.Live != 0 || done.Width == 0 {
+				t.Fatalf("still: %+v", done)
+			}
+			if asked := strings.Contains(e.requests(), `"stream":true`); asked != streams {
+				t.Errorf("streamed %v, want %v", asked, streams)
+			}
+			if !streams {
+				return
+			}
+			j = e.submit("image", "image", model.Params{"prompt": "slow", "aspect": "1:1", "seed": 1.0})
+			deadline := time.Now().Add(10 * time.Second)
+			var got *model.Job
+			for time.Now().Before(deadline) {
+				if got, _ = e.db.GetJob(j.ID); got.Live > 0 {
+					break
+				}
+				time.Sleep(50 * time.Millisecond)
+			}
+			if _, err := os.Stat(e.r.LivePath(j.ID)); err != nil || got.Live == 0 || got.Progress != 25 {
+				t.Errorf("no live preview: %v, %+v", err, got)
+			}
+			e.r.Jobs.Cancel(j.ID)
+			if done := e.wait(j.ID, model.Cancelled, model.Failed); done.Status != model.Cancelled || done.Live != 0 {
+				t.Errorf("after cancel: %+v", done)
+			}
+			if _, err := os.Stat(e.r.LivePath(j.ID)); err == nil {
+				t.Error("the live preview was not removed")
+			}
+			for time.Now().Before(deadline) && !strings.Contains(e.requests(), "IMAGE CLOSED") {
+				time.Sleep(50 * time.Millisecond)
+			}
+			if !strings.Contains(e.requests(), "IMAGE CLOSED") {
+				t.Error("tela was not told to stop")
 			}
 		})
 	}

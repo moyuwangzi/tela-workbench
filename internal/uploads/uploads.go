@@ -92,7 +92,7 @@ func (s Service) Store(r io.Reader, original string) (Stored, error) {
 			return nil, err
 		}
 	}
-	info, err := s.DB.GetUpload(name)
+	info, err := s.Info(name)
 	if err == nil {
 		return s.result(name, info), nil
 	}
@@ -130,6 +130,21 @@ func roundTrip(m map[string]any) map[string]any {
 	var out map[string]any
 	json.Unmarshal(b, &out)
 	return out
+}
+
+// Info is what the database knows of an upload. Photos uploaded before the workbench read how they are turned
+// have width and height swapped there: put right here.
+func (s Service) Info(name string) (map[string]any, error) {
+	info, err := s.DB.GetUpload(name)
+	if err != nil || filepath.Ext(name) != ".jpg" {
+		return info, err
+	}
+	w, h, err := media.ImageSize(filepath.Join(s.Dir, name))
+	if err == nil && w != h && info["width"] == float64(h) && info["height"] == float64(w) {
+		info["width"], info["height"] = float64(w), float64(h)
+		s.DB.PutUpload(name, info)
+	}
+	return info, nil
 }
 
 // StoreFile keeps a file the app made (e.g. an exported frame) as an upload, content-addressed like Store.

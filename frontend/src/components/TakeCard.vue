@@ -30,7 +30,8 @@ import { useJobs } from "../stores/jobs";
 import { router } from "../router";
 
 const props = defineProps<{ job: Job; ctx: TakeCtx }>();
-// tela's live preview of a running render (tela 0.5.26): a new picture every few seconds
+// tela's live preview of a running render: a video's every few seconds (tela 0.5.26), a still's after each
+// step (0.6.3)
 const liveFailed = ref(0);
 const liveUrl = computed(() => props.job.live && props.job.status === "running" && liveFailed.value !== props.job.live
   ? `api/jobs/${encodeURIComponent(props.job.id)}/preview?t=${props.job.live}` : "");

@@ -42,6 +42,20 @@ func (f *fakeTela) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			w.Write([]byte(`{"error":{"message":"size too big"}}`))
 			return
 		}
+		if f.body["stream"] == true {
+			w.Header().Set("Content-Type", "text/event-stream")
+			w.Write([]byte(": hello\n\nevent: image_generation.partial_image\n" +
+				`data: {"type":"image_generation.partial_image","b64_json":"UDE=","step":1,"steps":4}` + "\n\n"))
+			switch f.body["prompt"] {
+			case "oom":
+				w.Write([]byte("event: error\n" + `data: {"type":"error","error":{"message":"out of memory"}}` + "\n\n"))
+			case "cut":
+			default:
+				w.Write([]byte("event: image_generation.completed\n" +
+					`data: {"type":"image_generation.completed","b64_json":"UE5HREFUQQ==","size":"64x64"}` + "\n\n"))
+			}
+			return
+		}
 		w.Write([]byte(`{"data":[{"url":"/files/img1.png"}]}`))
 	case r.URL.Path == "/files/img1.png":
 		w.Write([]byte("PNGDATA"))
@@ -89,7 +103,7 @@ func TestHealthAndImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := filepath.Join(dir, "a.png")
-	if _, err := c.GenerateImage(ctx, map[string]any{"prompt": "cat", "size": "64x64"}, out); err != nil {
+	if _, err := c.GenerateImage(ctx, map[string]any{"prompt": "cat", "size": "64x64"}, out, nil); err != nil {
 		t.Fatal(err)
 	}
 	if b, _ := os.ReadFile(out); string(b) != "PNGDATA" {
@@ -98,7 +112,7 @@ func TestHealthAndImage(t *testing.T) {
 	if f.body["response_format"] != "url" || f.body["output_format"] != "png" || f.body["size"] != "64x64" {
 		t.Errorf("body %v", f.body)
 	}
-	_, err := c.GenerateImage(ctx, map[string]any{"prompt": "bad"}, out)
+	_, err := c.GenerateImage(ctx, map[string]any{"prompt": "bad"}, out, nil)
 	var te *Error
 	if !errors.As(err, &te) || te.Msg != "tela 400: size too big" {
 		t.Errorf("error %v", err)
@@ -109,6 +123,37 @@ func TestHealthAndImage(t *testing.T) {
 	}
 	if _, err := os.Stat(out + ".part"); err == nil {
 		t.Error("partial file left")
+	}
+}
+
+func TestImageStream(t *testing.T) {
+	f, c, dir := setup(t)
+	ctx := context.Background()
+	out := filepath.Join(dir, "a.png")
+	var seen []ImagePreview
+	keep := func(p ImagePreview) { seen = append(seen, p) }
+	res, err := c.GenerateImage(ctx, map[string]any{"prompt": "cat"}, out, keep)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := os.ReadFile(out); string(b) != "PNGDATA" || res["size"] != "64x64" {
+		t.Errorf("image %q, %v", b, res)
+	}
+	if len(seen) != 1 || seen[0].Step != 1 || seen[0].Steps != 4 || string(seen[0].PNG) != "P1" {
+		t.Errorf("previews %+v", seen)
+	}
+	if f.body["response_format"] != "b64_json" || f.body["partial_images"] != 64.0 {
+		t.Errorf("body %v", f.body)
+	}
+	for prompt, want := range map[string]string{"bad": "tela 400: size too big", "oom": "tela 渲染失败：out of memory",
+		"cut": "tela 渲染失败：the stream ended before the picture was done"} {
+		out := filepath.Join(dir, prompt+".png")
+		if _, err := c.GenerateImage(ctx, map[string]any{"prompt": prompt}, out, keep); err == nil || err.Error() != want {
+			t.Errorf("%s: %v, want %s", prompt, err, want)
+		}
+		if _, err := os.Stat(out); err == nil {
+			t.Errorf("%s: a picture was written", prompt)
+		}
 	}
 }
 

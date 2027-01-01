@@ -222,7 +222,7 @@ func (s *Server) mediaInfo(r *http.Request) (any, error) {
 	}
 	var info map[string]any
 	if filepath.Dir(path) == filepath.Clean(s.Cfg.Uploads) {
-		info, err = s.DB.GetUpload(filepath.Base(path))
+		info, err = s.Uploads.Info(filepath.Base(path))
 		if err != nil && !errors.Is(err, store.ErrNotFound) {
 			return nil, err
 		}

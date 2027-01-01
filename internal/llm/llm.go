@@ -28,6 +28,7 @@ import (
 
 	"github.com/moyuwangzi/tela-workbench/internal/apperr"
 	"github.com/moyuwangzi/tela-workbench/internal/config"
+	"github.com/moyuwangzi/tela-workbench/internal/exif"
 	"github.com/moyuwangzi/tela-workbench/internal/settings"
 )
 
@@ -205,6 +206,7 @@ func DataURI(path string, maxSide int) (string, error) {
 	}
 	dst := image.NewRGBA(image.Rect(0, 0, w, h))
 	draw.CatmullRom.Scale(dst, dst.Bounds(), img, b, draw.Src, nil)
+	dst = exif.Upright(dst, exif.Orientation(path)) // a phone photo stored on its side
 	var buf bytes.Buffer
 	if err := jpeg.Encode(&buf, dst, &jpeg.Options{Quality: 88}); err != nil {
 		return "", err

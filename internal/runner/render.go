@@ -21,6 +21,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/media"
 	"github.com/moyuwangzi/tela-workbench/internal/model"
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
+	"github.com/moyuwangzi/tela-workbench/internal/tela"
 )
 
 // upscalePy runs ESRGAN-style upscale models (spandrel + PyTorch); written out by upscaleScript.
@@ -95,7 +96,22 @@ func (r *Runner) render(ctx context.Context, j *model.Job) error {
 		} else {
 			r.stage(j, "出图中")
 		}
-		res, err = r.Tela.GenerateImage(ctx, payload, out)
+		var preview func(tela.ImagePreview)
+		if engine.TelaAtLeast(r.telaVersion(), engine.TelaImagePreview) {
+			live := r.LivePath(j.ID)
+			defer func() { os.Remove(live); j.Live = 0 }()
+			preview = func(p tela.ImagePreview) { // tela sends the picture so far after each step
+				j.Stage = "出图中"
+				if p.Steps > 0 {
+					j.Progress = math.Round(float64(p.Step)/float64(p.Steps)*1000) / 10
+				}
+				if os.WriteFile(live+".part", p.PNG, 0o644) == nil && os.Rename(live+".part", live) == nil {
+					j.Live = float64(time.Now().UnixMilli()) / 1000
+				}
+				r.save(j)
+			}
+		}
+		res, err = r.Tela.GenerateImage(ctx, payload, out, preview)
 		if err != nil {
 			return err
 		}

@@ -20,6 +20,7 @@ import (
 	_ "golang.org/x/image/webp"
 
 	"github.com/moyuwangzi/tela-workbench/internal/apperr"
+	"github.com/moyuwangzi/tela-workbench/internal/exif"
 )
 
 // Info is what Probe learns about a file.
@@ -52,7 +53,8 @@ func (i Info) Map() map[string]any {
 	return m
 }
 
-// ImageSize reads a picture's size from its header.
+// ImageSize reads a picture's size from its header, as it is shown: a phone photo stored on its side counts
+// upright (browsers, ffmpeg and tela all turn it).
 func ImageSize(path string) (int, int, error) {
 	f, err := os.Open(path)
 	if err != nil {
@@ -62,6 +64,9 @@ func ImageSize(path string) (int, int, error) {
 	cfg, _, err := image.DecodeConfig(f)
 	if err != nil {
 		return 0, 0, err
+	}
+	if exif.Sideways(exif.Orientation(path)) {
+		return cfg.Height, cfg.Width, nil
 	}
 	return cfg.Width, cfg.Height, nil
 }
@@ -95,6 +100,9 @@ func (t *Tools) Probe(path string) (Info, error) {
 			}
 			gotVideo = true
 			info.Width, info.Height = int(num(st["width"])), int(num(st["height"]))
+			if sideways(st) { // a phone video: ffmpeg turns it upright when it reads it
+				info.Width, info.Height = info.Height, info.Width
+			}
 			n, d, _ := strings.Cut(fmt.Sprint(orDefault(st["avg_frame_rate"], "0/1")), "/")
 			nf, _ := strconv.ParseFloat(n, 64)
 			df, _ := strconv.ParseFloat(d, 64)
@@ -113,6 +121,20 @@ func (t *Tools) Probe(path string) (Info, error) {
 		return Info{}, apperr.User("这个文件里没有视频画面")
 	}
 	return info, nil
+}
+
+// sideways says whether a video stream is stored a quarter turn off: ffprobe has it in the stream's side data,
+// older ones in its tags.
+func sideways(st map[string]any) bool {
+	quarter := func(v any) bool { return math.Mod(math.Abs(math.Round(num(v))), 180) == 90 }
+	side, _ := st["side_data_list"].([]any)
+	for _, s := range side {
+		if d, _ := s.(map[string]any); d["rotation"] != nil {
+			return quarter(d["rotation"])
+		}
+	}
+	tags, _ := st["tags"].(map[string]any)
+	return quarter(tags["rotate"])
 }
 
 func orDefault(v any, def string) any {
