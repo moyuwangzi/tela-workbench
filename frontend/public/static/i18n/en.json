@@ -1463,7 +1463,7 @@
 "关键帧": "Keyframes",
 "关键帧只能用图片": "Keyframes must be pictures",
 "写清楚这一刻：谁在哪里、什么姿势和表情、景别和构图。可以用中文。": "Describe this moment: who is where, pose and expression, shot size and framing. Any language works.",
-"出场卡片的图和中间帧加起来最多 {n} 张": "Cast pictures and frames in between: at most {n} together",
+"出场的图、分镜草稿和中间帧加起来最多 {n} 张": "Cast pictures, the sketch and frames in between: at most {n} together",
 "加为中间帧": "Add as a frame in between",
 "取消这张还没画完的关键帧？": "Cancel this keyframe that is still being drawn?",
 "取消选择": "Unselect",
@@ -1511,7 +1511,7 @@
 "首帧 · 0 秒": "First frame · 0 s",
 "AI 写关键帧提示词": "AI is writing the keyframe prompt",
 "AI 没写出关键帧的提示词": "The AI wrote no prompt for the keyframe",
-"「{0}」的参考图和中间关键帧加起来最多 {1} 张": "“{0}”: reference pictures and frames in between can be at most {1} together",
+"「{0}」的参考图、分镜草稿和中间关键帧加起来最多 {1} 张": "“{0}”: reference pictures, the sketch and frames in between can be at most {1} together",
 "第 {n} 镜后面加了一个无缝续拍的镜头。原来的下一镜现在接在这个新镜头后面。": "Added a seamless-extension shot after shot {n}. The shot that followed now continues from this new one.",
 "第 {n} 镜后面加了一个无缝续拍的镜头：写好接下来发生什么，再渲染。": "Added a seamless-extension shot after shot {n}: write what happens next, then render.",
 "台词（原话）：": "Lines (word for word): ",
@@ -1670,5 +1670,8 @@
 "每格大约要 2 秒：4 格选 8 到 10 秒，6 格以上选满 15 秒。一次最长 15 秒，不会自动分段；格子多、要更长的片子，用导演台照草稿拆成单独的镜头。": "A panel needs about 2 seconds: 8 to 10 s for 4 panels, the full 15 s for 6 or more. One render runs up to 15 s and is not split automatically; for many panels or a longer film, let Director turn the sketch into separate shots.",
 "更新 tela 引擎：等任务做完、在「渲染引擎」里停止引擎，再在终端里运行这条命令；装好后点「检查更新」，下一个任务就用新版本：": "Updating the tela engine: wait for the jobs to finish, stop the engine under “Render engine”, then run this command in a terminal; once installed, click “Check for updates” and the next job uses the new version:",
 "在 GitHub 上打开 {v}": "Open {v} on GitHub",
-"tela UI": "tela UI"
+"tela UI": "tela UI",
+"+ 草稿": "+ Sketch",
+"画几格简笔画，火柴人就行：定下这一镜的构图、站位和动作。一格是一个画面，几格就在这一镜里切换几次，最多 9 格。": "A few rough panels, stick figures are fine: they set this shot's framing, placement and action. One panel is one view; several panels are cuts inside this shot, up to 9.",
+"这一镜照草稿的构图、站位和动作来拍，草稿的线条不会出现在画面里。画了几格，就在这一镜里切换几次，每格大约要 2 秒。「画面」里写清楚火柴人是谁，几格就按格写。": "This shot follows the sketch's framing, placement and action; its lines do not appear in the picture. Every panel is a cut inside this shot and needs about 2 seconds. In the description say who the stick figures are, panel by panel when there are several."
 }

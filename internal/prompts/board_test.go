@@ -12,6 +12,7 @@ import (
 	"github.com/moyuwangzi/tela-workbench/internal/recipes"
 	"github.com/moyuwangzi/tela-workbench/internal/refs"
 	"github.com/moyuwangzi/tela-workbench/internal/skills"
+	"github.com/moyuwangzi/tela-workbench/internal/store"
 )
 
 func boardAnswer(body string) string {
@@ -129,5 +130,56 @@ func TestSplitByBoard(t *testing.T) {
 	doc.Board = "u:ffffffffffffffff.png"
 	if _, err := w.SplitStory(context.Background(), doc, "x", 6, 0); err == nil {
 		t.Error("a drawing that is gone passed")
+	}
+}
+
+// A 导演台 shot with a sketch of its own: the drawing is read first, with the cast pictures before it, and its
+// panels are the cuts of this one clip. The film's look and the lines are still checked.
+func TestShotBoardPrompt(t *testing.T) {
+	w, fake := directed(t)
+	up := t.TempDir()
+	for _, n := range []string{"0123456789abcdef.png", "00000000000000aa.png", "00000000000000bb.png"} {
+		os.WriteFile(filepath.Join(up, n), []byte("x"), 0o644)
+	}
+	w.Planner = recipes.Planner{Refs: refs.Roots{Uploads: up}}
+	w.Library = func() (store.Library, error) {
+		return store.Library{"actor": {{ID: "a1", Name: "小雨", Note: "black bob", Items: []model.Item{{ID: "i1", Type: "image", Src: "u:00000000000000aa.png"}}}}}, nil
+	}
+	doc := &model.Project{Skill: "anime-flat", Cast: map[string][]string{"actor": {"a1"}}, Shots: []model.Shot{{ID: "p", Text: "before"},
+		{ID: "s", Seconds: 6, Text: "1，她走来。2，她的脸。3，她坐下。", Dialogue: "小雨：停了。", Board: "u:0123456789abcdef.png",
+			Refs: []model.ShotRef{{ID: "a1", Items: []string{"i1"}}}, Keys: []model.ShotKey{{Src: "u:00000000000000bb.png", Pos: "first"}}}}}
+	panels := `{"panels": [{"framing": "low wide view", "placement": "legs left"}, {"framing": "close-up"}, {"framing": "medium"}]}`
+	good := boardAnswer("Flat 2D anime. [Shot 1] A. [Shot 2] At 00:02.000, she says <d>[Chinese] 停了。</d> [Shot 3] At 00:04.000, C.")
+	fake.answers = []string{panels, boardAnswer("Flat 2D anime. [Shot 1] A."), good}
+	res, err := w.ShotPromptResult(context.Background(), doc, &doc.Shots[1], &doc.Shots[0], false, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res["prompt"] != good || res["panels"] != 3 || res["retried"] != true || len(res["problems"].([]string)) != 0 || len(fake.calls) != 3 {
+		t.Fatalf("%d calls, %v", len(fake.calls), res)
+	}
+	read := fake.calls[0]
+	if n := len(read["parts"].([]map[string]any)); n != 3 || !strings.Contains(read["system"].(string), "<Picture 1>") || strings.Contains(fmt.Sprint(read["parts"]), "before") {
+		t.Errorf("reading got %d parts: %v", n, read)
+	}
+	skill, _ := skills.Get("anime-flat")
+	system, user := fake.calls[1]["system"].(string), fmt.Sprint(fake.calls[1]["parts"])
+	for _, want := range []string{"made from the storyboard <Picture 2>: exactly 3 shots", skills.Board.Write, skill.Shot, "<Picture 3>: the opening frame", "The very first frame is given", "The spoken lines take"} {
+		if !strings.Contains(system, want) {
+			t.Errorf("system lacks %q", want)
+		}
+	}
+	if strings.Contains(system, "single continuous shot") || strings.Contains(system, "one idea for the whole shot") {
+		t.Error("the rules for one framing are still there")
+	}
+	if !strings.Contains(user, "Panel 3 = [Shot 3]; framing: medium") || !strings.Contains(user, "Previous shot: before") {
+		t.Errorf("user %s", user)
+	}
+
+	// more panels than the time holds: said, not refused
+	doc.Shots[1].Seconds, doc.Shots[1].Dialogue = 2, ""
+	fake.answers = []string{panels, strings.ReplaceAll(strings.ReplaceAll(good, "00:02", "00:01"), "00:04.0", "00:01.5")}
+	if res, err = w.ShotPromptResult(context.Background(), doc, &doc.Shots[1], nil, false, "", false); err != nil || !strings.Contains(fmt.Sprint(res["problems"]), "一闪而过") {
+		t.Errorf("%v %v", res, err)
 	}
 }

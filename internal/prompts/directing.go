@@ -71,17 +71,30 @@ func shotDirecting(seconds float64, fullRef bool, dialogue string, skill skills.
 			"do not list the outfit again in every section.",
 		fmt.Sprintf("- Length: %s stays under %d words. Spend them on movement, position and light.", body, maxWords(seconds, fullRef)),
 	}
-	if s := speechSeconds(dialogue); s > 0 {
-		r = append(r, fmt.Sprintf("- The spoken lines take about %.1f of the %s seconds: say when each begins, and give the "+
-			"speaker no second big action while speaking.", s, f2(seconds)))
+	if rule := speechRule(seconds, dialogue); rule != "" {
+		r = append(r, rule)
 	}
-	text := "\n\n===== DIRECTING =====\nThese rules decide WHAT you describe; the official guide decides the format.\n" + strings.Join(r, "\n")
-	if skill.ID != "" {
-		text += "\n\nThe film's look, chosen by the user. Name it at the opening of the description, and never describe the " +
-			"video as anything else:\n" + skill.Look + "\n\nHow this look moves and is shot:\n" + skill.Shot
-		if skill.Sound != "" {
-			text += "\n\nHow it sounds:\n" + skill.Sound
-		}
+	return "\n\n===== DIRECTING =====\nThese rules decide WHAT you describe; the official guide decides the format.\n" + strings.Join(r, "\n") + lookRules(skill)
+}
+
+func speechRule(seconds float64, dialogue string) string {
+	s := speechSeconds(dialogue)
+	if s == 0 {
+		return ""
+	}
+	return fmt.Sprintf("- The spoken lines take about %.1f of the %s seconds: say when each begins, and give the "+
+		"speaker no second big action while speaking.", s, f2(seconds))
+}
+
+// lookRules hold one clip to the film's look ("" when none was chosen).
+func lookRules(skill skills.Skill) string {
+	if skill.ID == "" {
+		return ""
+	}
+	text := "\n\nThe film's look, chosen by the user. Name it at the opening of the description, and never describe the " +
+		"video as anything else:\n" + skill.Look + "\n\nHow this look moves and is shot:\n" + skill.Shot
+	if skill.Sound != "" {
+		text += "\n\nHow it sounds:\n" + skill.Sound
 	}
 	return text
 }
@@ -182,7 +195,18 @@ var bodyRE = regexp.MustCompile(`(?s)(?:integrated_multimodal_description|detail
 
 // directingProblems are what the AI should repair: a look that is not the film's, changed lines, too long a body.
 func directingProblems(text string, seconds float64, fullRef bool, wish, dialogue string, skill skills.Skill) []string {
-	out := cameraProblems(text, wish)
+	out := append(cameraProblems(text, wish), filmProblems(text, dialogue, skill)...)
+	if m := bodyRE.FindStringSubmatch(text); m != nil {
+		if n, most := len(strings.Fields(m[1])), maxWords(seconds, fullRef); n > most*13/10 {
+			out = append(out, fmt.Sprintf("描述太长：%d 个词，这个时长最多 %d 个", n, most))
+		}
+	}
+	return out
+}
+
+// filmProblems: a look that is not the film's, and lines left out or changed.
+func filmProblems(text, dialogue string, skill skills.Skill) []string {
+	var out []string
 	if c := skill.Contradictions(text); len(c) > 0 {
 		out = append(out, "画风和选定的不一致："+strings.Join(c, "、"))
 	}
@@ -190,11 +214,6 @@ func directingProblems(text string, seconds float64, fullRef bool, wish, dialogu
 	for _, l := range spokenLines(dialogue) {
 		if !strings.Contains(said, letters(l)) {
 			out = append(out, "台词漏了或被改动："+prefix(l, 40))
-		}
-	}
-	if m := bodyRE.FindStringSubmatch(text); m != nil {
-		if n, most := len(strings.Fields(m[1])), maxWords(seconds, fullRef); n > most*13/10 {
-			out = append(out, fmt.Sprintf("描述太长：%d 个词，这个时长最多 %d 个", n, most))
 		}
 	}
 	return out

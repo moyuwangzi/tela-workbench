@@ -127,10 +127,35 @@ func (w *Writer) boardPrompt(ctx context.Context, user, idea string, mats []reci
 		return nil, err
 	}
 	res["panels"] = n
-	if need := float64(n) * panelMin; seconds < need {
-		res["problems"] = append(res["problems"].([]string), fmt.Sprintf("%d 格至少要 %.0f 秒，现在只有 %.1f 秒，镜头会一闪而过", n, need+0.5, seconds))
-	}
+	res["problems"] = append(res["problems"].([]string), tooManyPanels(n, seconds)...)
 	return res, nil
+}
+
+// tooManyPanels warns about panels that do not fit the time; only the user can fix that.
+func tooManyPanels(panels int, seconds float64) []string {
+	if need := float64(panels) * panelMin; seconds < need {
+		return []string{fmt.Sprintf("%d 格至少要 %.0f 秒，现在只有 %.1f 秒，镜头会一闪而过", panels, need+0.5, seconds)}
+	}
+	return nil
+}
+
+// shotBoard are the rules for a 导演台 shot that has a sketch of its own (board is its label): the panels are the
+// cuts inside this one shot. They take the place of shotDirecting, which is about a single framing.
+// opening: the first frame is fixed by a keyframe or by the shot before.
+func shotBoard(panels int, seconds float64, board, dialogue string, opening bool, skill skills.Skill) string {
+	text := "\n\n===== STORYBOARD =====\n" + skills.Board.Write +
+		fmt.Sprintf("\n- Length: detailed_description stays under %d words.", boardWords(panels))
+	if panels == 1 {
+		text += "\n- The drawing has one panel: the whole clip is [Shot 1] without a cut, framed as drawn. Its timing and end belong to the one action."
+	}
+	if opening {
+		text += "\n- The very first frame is given by another picture. Panel 1 is where [Shot 1] goes from there, by the action or a " +
+			"camera move and without a cut; when the two show the same framing, simply stay in it."
+	}
+	if rule := speechRule(seconds, dialogue); rule != "" {
+		text += "\n" + rule
+	}
+	return text + lookRules(skill)
 }
 
 // boardCamera checks the camera shot by shot (any prompt with [Shot k] marks): one shot may stand still while the next one moves.

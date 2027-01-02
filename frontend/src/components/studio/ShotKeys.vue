@@ -20,7 +20,7 @@ import type { Job, Media, Shot, ShotKey } from "../../lib/types";
 import DrawKeyframe from "../../dialogs/DrawKeyframe.vue";
 import PickCastImage, { type CastGroup } from "../../dialogs/PickCastImage.vue";
 
-const props = defineProps<{ pics: number }>(); // cast pictures the shot already sends
+const props = defineProps<{ pics: number; sketch: number }>(); // pictures the shot already sends: the cast's, its 分镜草稿
 const s = useStudio();
 const MAX_MID = 3;
 const shot = computed(() => s.shot.value!);
@@ -32,9 +32,9 @@ const first = computed(() => keys.value.find((k) => k.pos === "first"));
 const last = computed(() => keys.value.find((k) => k.pos === "last"));
 const mids = computed(() => keys.value.filter((k) => k.pos === "mid").sort((a, b) => (a.at || 0) - (b.at || 0)));
 const length = computed(() => framesFor(shot.value.seconds) / 24);
-const roomMid = computed(() => mids.value.length < MAX_MID && props.pics + mids.value.length < MAX_PICS);
+const roomMid = computed(() => mids.value.length < MAX_MID && props.pics + props.sketch + mids.value.length < MAX_PICS);
 const midBlocked = computed(() => mids.value.length >= MAX_MID ? t("中间帧最多 {n} 张", { n: MAX_MID })
-  : t("出场卡片的图和中间帧加起来最多 {n} 张", { n: MAX_PICS }));
+  : t("出场的图、分镜草稿和中间帧加起来最多 {n} 张", { n: MAX_PICS }));
 const NAME: Record<ShotKey["pos"], string> = { first: t("首帧"), last: t("尾帧"), mid: t("中间帧") };
 
 function keyList(x: Shot): ShotKey[] { if (!x.keys) x.keys = []; return x.keys; }

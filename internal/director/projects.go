@@ -277,6 +277,7 @@ func (s Service) Save(pid string, doc map[string]any) (*model.Project, error) {
 		if shot.ID == "" {
 			shot.ID = textutil.HexID(6)
 		}
+		shot.Board = s.picture(sh["board"])
 		if shot.Keys, err = s.cleanKeys(sh["keys"], shot.Seconds); err != nil {
 			return nil, err
 		}
@@ -318,12 +319,8 @@ func (s Service) Save(pid string, doc map[string]any) (*model.Project, error) {
 		out.Music.Card = model.OptStr(c)
 	}
 	out.Style, out.Story, out.Logline = str(doc["style"], 1000), str(doc["story"], 4000), str(doc["logline"], 600)
-	if v, ok := doc["board"].(string); ok { // a drawing deleted since drops out, like a keyframe
-		if out.Board = str(v, 200); out.Board != "" {
-			if path, err := s.Refs.Resolve(out.Board); err != nil || media.KindOf(path) != "image" {
-				out.Board = ""
-			}
-		}
+	if v, ok := doc["board"].(string); ok {
+		out.Board = s.picture(v)
 	}
 	if v, ok := doc["skill"].(string); ok { // one this version does not have is dropped
 		s, _ := skills.Get(v)
@@ -365,6 +362,19 @@ func (s Service) Takes(pid, sid string) ([]*model.Job, error) {
 	return out, nil
 }
 
+// picture is a reference to a picture that exists, else "": one deleted since drops out rather than block every
+// save of the film.
+func (s Service) picture(v any) string {
+	src := str(v, 200)
+	if src == "" {
+		return ""
+	}
+	if path, err := s.Refs.Resolve(src); err != nil || media.KindOf(path) != "image" {
+		return ""
+	}
+	return src
+}
+
 // MaxMidKeys bounds the keyframes inside a shot (besides its first and last frame).
 const MaxMidKeys = 3
 
@@ -377,12 +387,8 @@ func (s Service) cleanKeys(raw any, seconds float64) ([]model.ShotKey, error) {
 	for _, r := range list(raw) {
 		m := obj(r)
 		pos, ok := oneOf(m["pos"], "first", "last", "mid")
-		src := str(m["src"], 200)
+		src := s.picture(m["src"])
 		if !ok || src == "" || (pos != "mid" && seen[pos]) {
-			continue
-		}
-		// a picture deleted since (or not a picture) drops out rather than block every save of the film
-		if path, err := s.Refs.Resolve(src); err != nil || media.KindOf(path) != "image" {
 			continue
 		}
 		k := model.ShotKey{Src: src, Pos: pos}

@@ -260,8 +260,11 @@ func (s Service) Usage() (map[string]*Use, error) {
 		for n := range found(p.Board) {
 			names[n] = true
 		}
-		for _, sh := range p.Shots { // keyframes
+		for _, sh := range p.Shots { // keyframes and sketches
 			for n := range found(sh.Keys) {
+				names[n] = true
+			}
+			for n := range found(sh.Board) {
 				names[n] = true
 			}
 		}

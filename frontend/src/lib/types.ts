@@ -178,6 +178,8 @@ export interface Shot {
   prompt: string;
   chosen: string | null;
   keys?: ShotKey[];
+  /** a sketch of this shot's framing (分镜草稿), each panel a cut inside it; "" = none */
+  board?: string;
   adv?: Adv; // 高级设置; nothing = the defaults
 }
 

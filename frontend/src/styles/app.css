@@ -722,13 +722,20 @@ code { font: 12.5px var(--mono); background: var(--well); padding: 1px 5px; bord
 .cell.choose .audio-tile audio { width: 100%; height: 30px; }
 
 /* 导演台: library links, 出场 tiles, shot tick / ×, batch bar */
-.cast-pick { display: flex; flex-direction: column; gap: 12px; }
-.cast-group { display: flex; flex-direction: column; gap: 6px; }
+.cast-pick { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 14px 18px; } /* the groups share a row while they fit */
+.cast-group { display: flex; flex-direction: column; gap: 6px; max-width: 100%; }
 .cast-group-head { display: flex; align-items: baseline; gap: 8px; font-size: 12.5px; }
 .cast-group-head b { color: var(--dim); font-weight: 600; }
 .cast-group-head a { margin-left: auto; font-size: 12px; }
-.cast-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(78px, 1fr)); gap: 8px; }
-.cast-tile { position: relative; display: flex; flex-direction: column; gap: 3px; cursor: pointer; border-radius: var(--radius-m);
+.cast-tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.shot-sketch { border-radius: var(--radius-s); }
+.shot-sketch.over { outline: 2px dashed var(--marker); outline-offset: 4px; }
+.sketch-tile { position: relative; width: 142px; }
+.sketch-tile.key-empty, .sketch-tile .frame { aspect-ratio: auto; height: 106px; margin-top: 4px; }
+.sketch-tile.key-empty { width: 80px; }
+.sketch-tile .remove { top: 9px; }
+.sketch-tile .frame .zoom { top: auto; bottom: 6px; right: 6px; }
+.cast-tile { width: 86px; position: relative; display: flex; flex-direction: column; gap: 3px; cursor: pointer; border-radius: var(--radius-m);
   padding: 3px; border: 1px solid transparent; }
 .cast-tile .frame { aspect-ratio: 3/4; border-radius: 4px; opacity: .55; transition: opacity .12s; }
 .cast-tile .frame img { object-fit: cover; }

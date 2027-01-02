@@ -51,8 +51,9 @@ type Shot struct {
 	Link     string    `json:"link"` // cut | chain (接上一镜) | extend (无缝续拍)
 	Prompt   string    `json:"prompt"`
 	Chosen   OptStr    `json:"chosen"`
-	Keys     []ShotKey `json:"keys"`          // keyframes: pictures the shot must pass through
-	Adv      *ShotAdv  `json:"adv,omitempty"` // 高级设置; nil = nothing set
+	Keys     []ShotKey `json:"keys"`            // keyframes: pictures the shot must pass through
+	Board    string    `json:"board,omitempty"` // a sketch of this shot's framing (分镜草稿), sent along as a reference; each panel is one cut inside the shot
+	Adv      *ShotAdv  `json:"adv,omitempty"`   // 高级设置; nil = nothing set
 }
 
 // ShotKey is one keyframe of a shot: its first frame, its last frame, or a frame At seconds in ("mid").

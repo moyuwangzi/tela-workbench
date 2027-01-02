@@ -316,14 +316,63 @@ func (w *Writer) ShotPromptResult(ctx context.Context, doc *model.Project, shot,
 		}
 		return out
 	}
+	panels, boardTag := 0, ""
+	if shot.Board != "" { // the sketch goes after the cast, as the render sends it (web.projectRender)
+		path, err := w.Planner.Refs.Resolve(shot.Board)
+		if err != nil {
+			return nil, err
+		}
+		var seen, labels []string
+		for i, c := range pics {
+			p, err := w.Planner.Refs.Resolve(c.Src)
+			if err != nil {
+				return nil, err
+			}
+			seen, labels = append(seen, p), append(labels, fmt.Sprintf("<Picture %d>", i+1))
+		}
+		boardTag = fmt.Sprintf("<Picture %d>", len(pics)+1)
+		ask := "The user's text for this drawing:\n" + shot.Text
+		if shot.Dialogue != "" {
+			ask += "\nSpoken lines: " + shot.Dialogue
+		}
+		if len(names) > 0 {
+			ask += "\nWho and what appears, in picture order:\n" + strings.Join(names, "\n")
+		}
+		read, err := w.boardPanels(ctx, ask, append(seen, path), append(labels, boardTag), maxPanels)
+		if err != nil {
+			return nil, err
+		}
+		panels = len(read)
+		user += panelList(read, "Panel %[1]d = [Shot %[1]d]")
+		pics = append(pics, library.Material{Type: "image", Src: shot.Board, Name: "storyboard", Role: "board",
+			Note: "a rough drawing of the framing, never shown in the video"})
+		base[2] = fmt.Sprintf("This is one piece of a longer film, made from the storyboard %s: exactly %s.", boardTag, plural(panels, "shot"))
+	}
 	guided := func(fullRef bool) (string, error) {
 		rules := strings.Join(base, "\n")
-		if w.Directing {
+		if panels > 0 {
+			rules += shotBoard(panels, seconds, boardTag, shot.Dialogue, chained || first != "", skill)
+		} else if w.Directing {
 			rules += shotDirecting(seconds, fullRef, shot.Dialogue, skill)
 		}
 		return w.withGuide(rules, fullRef)
 	}
 	write := func(system string, images []string, format string, tags []string, firstLine string, extra []string) (Result, error) {
+		if panels > 0 {
+			length := seconds
+			if extend { // cut times count from the start of the locked part
+				length += float64(recipes.ExtendAnchor) / media.FPS
+			}
+			res, err := w.writeChecked(ctx, system, user, images, format, tags, firstLine, extra, func(text string) []string {
+				return append(append(boardProblems(text, panels, length, boardTag), boardCamera(text, shot.Text)...),
+					filmProblems(text, shot.Dialogue, skill)...)
+			})
+			if err == nil {
+				res["panels"] = panels
+				res["problems"] = append(append(res["problems"].([]string), tooManyPanels(panels, seconds)...), tooMuchSpeech(seconds, shot.Dialogue)...)
+			}
+			return res, err
+		}
 		if !w.Directing {
 			return w.write(ctx, system, user, images, format, tags, firstLine, extra)
 		}

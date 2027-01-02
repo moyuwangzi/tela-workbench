@@ -648,7 +648,7 @@ func (s *Server) projectRender(r *http.Request) (any, error) {
 		chained := idx > 0 && (shot.Link == "chain" || shot.Link == "extend")
 		if len(voices) > 0 && len(pics) == 0 {
 			pic, ok := library.VoicePicture(shot, chained, idx > 0 && shot.Link == "extend")
-			if !ok {
+			if !ok && shot.Board == "" {
 				return nil, apperr.User("「%s」用了参考声音，还需要一张图：在「出场」里勾一张，或者加一张关键帧", name)
 			}
 			if pic.Src != "" { // else the end of the shot before: the runner adds it (prepareShot)
@@ -656,8 +656,11 @@ func (s *Server) projectRender(r *http.Request) (any, error) {
 			}
 		}
 		first, last, mids := shot.Keyframes(chained, idx > 0 && shot.Link == "extend")
-		if len(mids) > 0 && len(pics)+len(mids) > director.MaxPics {
-			return nil, apperr.User("「%s」的参考图和中间关键帧加起来最多 %d 张", name, director.MaxPics)
+		if shot.Board != "" { // after the cast, before the keyframes: the number the prompt gives it
+			pics = append(pics, library.Material{Type: "image", Src: shot.Board})
+		}
+		if len(pics)+len(mids) > director.MaxPics {
+			return nil, apperr.User("「%s」的参考图、分镜草稿和中间关键帧加起来最多 %d 张", name, director.MaxPics)
 		}
 		recipe := "t2v"
 		switch {

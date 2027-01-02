@@ -308,8 +308,12 @@ type Material struct {
 // keyframes (the opening, else one in between, else the closing one), sent as a reference too, so the voice has a
 // person to belong to. A shot that carries on from the one before and has none of its own uses the last frame of
 // that shot; it only exists once the job runs, so Src is empty then and the runner fills it in. The render and the
-// prompt both ask here, which keeps the picture numbers the same. ok is false when the shot has no picture at all.
+// prompt both ask here, which keeps the picture numbers the same. ok is false when the shot has no picture at all,
+// and when it has a sketch: that is a reference already, so the voice does not need another.
 func VoicePicture(shot *model.Shot, chained, extend bool) (pic Material, ok bool) {
+	if shot.Board != "" {
+		return Material{}, false
+	}
 	first, last, mids := shot.Keyframes(chained, extend)
 	src := first
 	if src == "" && len(mids) > 0 {

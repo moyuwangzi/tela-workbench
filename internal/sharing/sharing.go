@@ -245,9 +245,12 @@ func (s *Service) Export(pid string, everything bool) ([]zipstream.Entry, string
 			}
 		}
 	}
-	for _, sh := range doc.Shots { // keyframes
+	for _, sh := range doc.Shots { // keyframes and sketches
 		for _, k := range sh.Keys {
 			refList = append(refList, k.Src)
+		}
+		if sh.Board != "" {
+			refList = append(refList, sh.Board)
 		}
 	}
 	if doc.Board != "" {
@@ -717,7 +720,7 @@ func (im *importer) run(zr *zip.Reader) error {
 				}
 			}
 		}
-		ns["keys"] = newKeys
+		ns["keys"], ns["board"] = newKeys, refMap[str(sh["board"])]
 		shots = append(shots, ns)
 	}
 

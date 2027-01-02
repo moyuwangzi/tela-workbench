@@ -20,6 +20,7 @@ import type { Entry, Job, LibKind, Media, Shot } from "../../lib/types";
 import { renderShots } from "./actions";
 import Glyph from "../Glyph.vue";
 import ShotKeys from "./ShotKeys.vue";
+import ShotSketch from "./ShotSketch.vue";
 import DubShot from "../../dialogs/DubShot.vue";
 import { openDialog } from "../../lib/dialogs";
 
@@ -67,7 +68,9 @@ const usage = computed(() => {
 });
 // frames in between share the picture slots with the cast (无缝续拍 sends no keyframes)
 const midKeys = computed(() => (shot.value && shot.value.link !== "extend" ? (shot.value.keys || []).filter((k) => k.pos === "mid").length : 0));
-const over = computed(() => usage.value.pics + midKeys.value > MAX_PICS || usage.value.snds > MAX_AUDIOS);
+const sketch = computed(() => (shot.value?.board ? 1 : 0)); // so does the shot's 分镜草稿
+const sent = computed(() => usage.value.pics + sketch.value + midKeys.value);
+const over = computed(() => sent.value > MAX_PICS || usage.value.snds > MAX_AUDIOS);
 const groups = computed(() => LIB_KINDS.filter((k) => s.castOf(k).length));
 const own = computed(() => doc.cards.filter((c) => c.role !== "music"));
 function tile(x: Shot, e: Entry) {
@@ -85,7 +88,7 @@ useJobs().recipes().then((r) => { dials.value = r.dials || []; }).catch(() => {}
 // what the shot will be rendered as (the server decides the same way), for the defaults shown
 const recipe = computed(() => {
   const x = shot.value;
-  if (!x || usage.value.pics || usage.value.snds || midKeys.value) return "ref";
+  if (!x || usage.value.pics || usage.value.snds || sketch.value || midKeys.value) return "ref";
   if (x.link === "chain" || (x.link === "cut" && (x.keys || []).some((k) => k.pos === "first"))) return "i2v";
   return "t2v";
 });
@@ -230,9 +233,9 @@ const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onCh
           <div class="field">
             <div class="block-head"><label class="label" style="flex: 1">{{ t("出场") }}</label>
               <span :class="['hint', { warn: over }]" :title="over ? t('超出了一个镜头能参考的数量，点开出场的卡片少选几个') : ''">
-                {{ t("参考图 {pics}/{MAX_PICS} · 声音 {snds}/{MAX_AUDIOS}", { pics: usage.pics + midKeys, MAX_PICS, snds: usage.snds, MAX_AUDIOS }) }}</span></div>
+                {{ t("参考图 {pics}/{MAX_PICS} · 声音 {snds}/{MAX_AUDIOS}", { pics: sent, MAX_PICS, snds: usage.snds, MAX_AUDIOS }) }}</span></div>
+            <p v-if="!groups.length && !own.length" class="hint" style="margin: 0">{{ t("先在左边「本片素材」里点 + 导入演员、场景、道具，这里就能勾选。") }}</p>
             <div class="cast-pick">
-              <p v-if="!groups.length && !own.length" class="hint" style="margin: 0">{{ t("先在左边「本片素材」里点 + 导入演员、场景、道具，这里就能勾选。") }}</p>
               <div v-for="k in groups" :key="k" class="cast-group">
                 <div class="cast-group-head"><b>{{ KIND[k].name }}</b></div>
                 <div class="cast-tiles">
@@ -255,7 +258,9 @@ const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onCh
                     <img v-if="c.type === 'image'" :src="c.url || srcUrl(c.src)" alt="" /><span v-else class="ico">♪</span>{{ `${c.name} · ${ROLE[c.role] || c.role}` }}</button>
                 </div>
               </div>
+              <ShotSketch :key="shot.id" :shot="shot" />
             </div>
+            <span v-if="shot.board" class="hint">{{ t("这一镜照草稿的构图、站位和动作来拍，草稿的线条不会出现在画面里。画了几格，就在这一镜里切换几次，每格大约要 2 秒。「画面」里写清楚火柴人是谁，几格就按格写。") }}</span>
           </div>
           <div class="field"><label>{{ t("和上一镜的关系") }}</label>
             <div class="seg">
@@ -263,7 +268,7 @@ const takeCtx = computed(() => ({ chosenId: chosenId.value, compact: false, onCh
                 @click="shot.link = v as Shot['link']">{{ label }}</button>
             </div>
             <span class="hint">{{ LINK_HINT[shot.link] || "" }}</span></div>
-          <ShotKeys :key="shot.id" :pics="usage.pics" />
+          <ShotKeys :key="shot.id" :pics="usage.pics" :sketch="sketch" />
         </div>
         <div class="drawer-side">
           <div class="field">
